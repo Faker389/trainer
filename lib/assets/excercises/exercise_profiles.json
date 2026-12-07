@@ -1,0 +1,5839 @@
+{
+  "schemaVersion": "1.0.0",
+  "source": {
+    "catalogRows": 87,
+    "additionalVariants": 6,
+    "note": "Nazwy i wyposażenie z PDF; reguły i progi są propozycją implementacyjną, nie pochodzą z PDF."
+  },
+  "defaults": {
+    "minLandmarkConfidence": 0.75,
+    "smoothingAlpha": 0.35,
+    "calibrationMs": 1500,
+    "onMissingLandmark": "unknown",
+    "onTrackingLost": "reset_rep_state",
+    "sideSelection": "manual_before_set",
+    "coordinateSpace": "image_pixels_upright_unmirrored",
+    "thresholdsRequireValidation": true,
+    "ruleDurationPolicy": "continuous_valid_time",
+    "scorePolicy": "disabled_until_validated",
+    "holdTimerPolicy": "manual_start_stop; report unknown separately",
+    "timeTimerPolicy": "manual_start_stop",
+    "phaseSemantics": {
+      "start": "Próg startowy spełniony; także po powrocie.",
+      "end": "Próg końcowy spełniony; oceniaj także w klatce osiągnięcia progu, agreguj dla całej fazy.",
+      "all": "Każda wiarygodna klatka aktywnego cyklu lub odcinka czasowego."
+    },
+    "baselinePolicy": "Mediana stabilnej pozycji startowej; przy metrykach kątowych stosuj najmniejszą różnicę orientacji; nie aktualizuj podczas ruchu.",
+    "repPolicy": "Po kalibracji uzbrój start, następnie wymagaj end i powrotu do start. Nie uzależniaj zliczania od reguł techniki.",
+    "cameraPolicy": "side = z boku w płaszczyźnie ruchu; front = na wprost ćwiczącego, dla wyciskania leżąc od strony stóp; widok wymaga ręcznego potwierdzenia."
+  },
+  "metrics": {
+    "elbowAngle": {
+      "type": "angle",
+      "landmarks": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "definition": "Kąt wewnętrzny 0–180°."
+    },
+    "kneeAngle": {
+      "type": "angle",
+      "landmarks": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "definition": "Kąt wewnętrzny 0–180°."
+    },
+    "hipAngle": {
+      "type": "angle",
+      "landmarks": [
+        "shoulder",
+        "hip",
+        "knee"
+      ],
+      "definition": "Kąt wewnętrzny 0–180°; nie jest pomiarem kręgosłupa."
+    },
+    "shoulderAngle": {
+      "type": "angle",
+      "landmarks": [
+        "hip",
+        "shoulder",
+        "elbow"
+      ],
+      "definition": "Kąt wewnętrzny 0–180° w płaszczyźnie obrazu."
+    },
+    "ankleAngle": {
+      "type": "angle",
+      "landmarks": [
+        "knee",
+        "ankle",
+        "footIndex"
+      ],
+      "definition": "Kąt wewnętrzny 0–180°."
+    },
+    "torsoDeviation": {
+      "type": "baseline",
+      "landmarks": [
+        "shoulder",
+        "hip"
+      ],
+      "definition": "Bezwzględna różnica orientacji odcinka biodro–bark względem startu (stopnie)."
+    },
+    "upperArmDeviation": {
+      "type": "baseline",
+      "landmarks": [
+        "shoulder",
+        "elbow"
+      ],
+      "definition": "Bezwzględna różnica orientacji bark–łokieć względem startu (stopnie)."
+    },
+    "forearmDeviation": {
+      "type": "baseline",
+      "landmarks": [
+        "elbow",
+        "wrist"
+      ],
+      "definition": "Bezwzględna różnica orientacji łokieć–nadgarstek względem startu (stopnie)."
+    },
+    "torsoVerticalDeviation": {
+      "type": "degrees",
+      "landmarks": [
+        "shoulder",
+        "hip"
+      ],
+      "definition": "Najmniejszy kąt osi tułowia od pionu obrazu."
+    },
+    "forearmVerticalDeviation": {
+      "type": "degrees",
+      "landmarks": [
+        "elbow",
+        "wrist"
+      ],
+      "definition": "Najmniejszy kąt osi przedramienia od pionu obrazu."
+    },
+    "bodyLineDeviation": {
+      "type": "ratio",
+      "landmarks": [
+        "shoulder",
+        "hip",
+        "ankle"
+      ],
+      "definition": "Odległość prostopadła biodra od prostej bark–kostka / długość bark–kostka."
+    },
+    "supportOffsetRatio": {
+      "type": "ratio",
+      "landmarks": [
+        "shoulder",
+        "elbow",
+        "hip"
+      ],
+      "definition": "Bezwzględna różnica x barku i łokcia / długość tułowia."
+    },
+    "shoulderHeightDifferenceRatio": {
+      "type": "ratio",
+      "landmarks": [
+        "leftShoulder",
+        "rightShoulder",
+        "leftHip",
+        "rightHip"
+      ],
+      "definition": "Bezwzględna różnica y barków / długość tułowia."
+    },
+    "shoulderRiseRatio": {
+      "type": "ratio",
+      "landmarks": [
+        "shoulder",
+        "hip"
+      ],
+      "definition": "((hip.y-shoulder.y)_current-(hip.y-shoulder.y)_baseline)/baselineTorsoLength; oś y skierowana w dół."
+    },
+    "heelRiseRatio": {
+      "type": "ratio",
+      "landmarks": [
+        "heel",
+        "footIndex",
+        "knee",
+        "ankle"
+      ],
+      "definition": "Wzrost pionowej odległości pięty nad palcem względem startu / startowa długość podudzia; kamera wypoziomowana."
+    },
+    "wristSpanRatio": {
+      "type": "ratio",
+      "landmarks": [
+        "leftWrist",
+        "rightWrist",
+        "leftShoulder",
+        "rightShoulder"
+      ],
+      "definition": "Odległość nadgarstków / startowa szerokość barków."
+    },
+    "elbowSpanRatio": {
+      "type": "ratio",
+      "landmarks": [
+        "leftElbow",
+        "rightElbow",
+        "leftShoulder",
+        "rightShoulder"
+      ],
+      "definition": "Odległość łokci / startowa szerokość barków."
+    },
+    "elbowAngleDifference": {
+      "type": "degrees",
+      "landmarks": [
+        "leftShoulder",
+        "leftElbow",
+        "leftWrist",
+        "rightShoulder",
+        "rightElbow",
+        "rightWrist"
+      ],
+      "definition": "Bezwzględna różnica lewego i prawego elbowAngle."
+    },
+    "shoulderAngleDifference": {
+      "type": "degrees",
+      "landmarks": [
+        "leftHip",
+        "leftShoulder",
+        "leftElbow",
+        "rightHip",
+        "rightShoulder",
+        "rightElbow"
+      ],
+      "definition": "Bezwzględna różnica lewego i prawego shoulderAngle."
+    },
+    "kneeAngleDeviation": {
+      "type": "baseline",
+      "landmarks": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "definition": "Bezwzględna różnica kneeAngle względem startu (stopnie)."
+    },
+    "hipAngleDeviation": {
+      "type": "baseline",
+      "landmarks": [
+        "shoulder",
+        "hip",
+        "knee"
+      ],
+      "definition": "Bezwzględna różnica hipAngle względem startu (stopnie)."
+    },
+    "elbowAngleDeviation": {
+      "type": "baseline",
+      "landmarks": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "definition": "Bezwzględna różnica elbowAngle względem startu (stopnie)."
+    }
+  },
+  "exercises": [
+    {
+      "id": "close_grip_bench",
+      "name": "Wyciskanie sztangi wąskim chwytem",
+      "categoryId": 1,
+      "muscleGroup": "Triceps / Trójgłowy ramienia",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "close_grip_bench_1",
+          "metric": "forearmVerticalDeviation",
+          "operator": ">",
+          "threshold": 25,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź ustawienie przedramienia w końcowej fazie",
+          "highlight": [
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia szerokości chwytu ani toru sztangi."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "skull_crusher",
+      "name": "Wyciskanie francuskie leżąc",
+      "categoryId": 1,
+      "muscleGroup": "Triceps",
+      "equipment": [
+        "Sztanga",
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 65.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "skull_crusher_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "skull_crusher_2",
+          "metric": "forearmVerticalDeviation",
+          "operator": ">",
+          "threshold": 25,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź ustawienie przedramienia w końcowej fazie",
+          "highlight": [
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia toru ciężaru."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "overhead_triceps_extension",
+      "name": "Wyciskanie francuskie nad głową",
+      "categoryId": 1,
+      "muscleGroup": "Triceps (głowa długa)",
+      "equipment": [
+        "Hantle",
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 65.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "overhead_triceps_extension_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "overhead_triceps_extension_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawienia łopatki."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "triceps_pushdown",
+      "name": "Prostowanie ramion na wyciągu",
+      "categoryId": 1,
+      "muscleGroup": "Triceps",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 85.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "triceps_pushdown_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "triceps_pushdown_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia chwytu linki."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "bench_dip",
+      "name": "Dipy na ławce (pompki odwrotne)",
+      "categoryId": 1,
+      "muscleGroup": "Triceps",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 100.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "bench_dip_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia obciążenia barku; zakres indywidualny."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "triceps_kickback",
+      "name": "Prostowanie ramienia w opadzie tułowia",
+      "categoryId": 1,
+      "muscleGroup": "Triceps",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 85.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "triceps_kickback_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "triceps_kickback_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia toru hantla."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "triceps_stretch",
+      "name": "Rozciąganie tricepsów za głową",
+      "categoryId": 1,
+      "muscleGroup": "Triceps (rozciąganie)",
+      "equipment": [
+        "Bez sprzętu"
+      ],
+      "cameraView": "side",
+      "trackingMode": "hold",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "triceps_stretch_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia intensywności rozciągania."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "wrist_curl",
+      "name": "Uginanie nadgarstków ze sztangą / hantlami",
+      "categoryId": 2,
+      "muscleGroup": "Przedramiona (zginacze/prostowniki)",
+      "equipment": [
+        "Sztanga",
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "wrist_curl_1",
+          "metric": "forearmDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj przedramię",
+          "highlight": [
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Punkty dłoni nie wystarczają do wiarygodnego pomiaru nadgarstka."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "reverse_curl",
+      "name": "Uginanie ramion nachwytem",
+      "categoryId": 2,
+      "muscleGroup": "Przedramiona / Ramienno-promieniowy",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 60.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "reverse_curl_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "reverse_curl_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie rozpoznaje nachwytu."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "farmer_walk",
+      "name": "Spacer farmera",
+      "categoryId": 2,
+      "muscleGroup": "Przedramiona / Chwyt / Core",
+      "equipment": [
+        "Hantle",
+        "Kettlebell"
+      ],
+      "cameraView": "front",
+      "trackingMode": "time",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "farmer_walk_1",
+          "metric": "shoulderHeightDifferenceRatio",
+          "operator": ">",
+          "threshold": 0.12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymuj barki na zbliżonej wysokości",
+          "highlight": [
+            "leftShoulder",
+            "rightShoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "farmer_walk_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia siły chwytu ani ciężaru."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "leftHip",
+        "leftShoulder",
+        "rightHip",
+        "rightShoulder",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "dead_hang",
+      "name": "Zwis na drążku",
+      "categoryId": 2,
+      "muscleGroup": "Przedramiona / Siła chwytu",
+      "equipment": [
+        "Drążek"
+      ],
+      "cameraView": "front",
+      "trackingMode": "hold",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "dead_hang_1",
+          "metric": "elbowAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź wyprost ramienia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia chwytu ani aktywacji łopatek."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "deadlift",
+      "name": "Martwy ciąg klasyczny",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Prostowniki / Łańcuch tylny",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 95.0,
+        "endAngle": 160.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "deadlift_1",
+          "metric": "kneeAngle",
+          "operator": "<",
+          "threshold": 155,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź wyprost kolan w końcowej pozycji",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "deadlift_2",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź wyprost biodra w końcowej pozycji",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie mierzy krzywizny kręgosłupa ani toru sztangi."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "pull_up",
+      "name": "Podciąganie na drążku nachwytem",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Najszerszy grzbietu",
+      "equipment": [
+        "Drążek"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 65.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "pull_up_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "pull_up_2",
+          "metric": "hipAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj biodra względem pozycji startowej",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie rozpoznaje chwytu ani wysokości brody względem drążka."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "chin_up",
+      "name": "Podciąganie na drążku podchwytem",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Najszerszy / Biceps",
+      "equipment": [
+        "Drążek"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 65.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "chin_up_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "chin_up_2",
+          "metric": "hipAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj biodra względem pozycji startowej",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie rozpoznaje podchwytu ani wysokości brody względem drążka."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "lat_pulldown",
+      "name": "Ściąganie drążka wyciągu górnego",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Najszerszy grzbietu",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 75.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "lat_pulldown_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia położenia drążka."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "barbell_row",
+      "name": "Wiosłowanie sztangą w opadzie tułowia",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Grzbiet",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 150.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "barbell_row_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "barbell_row_2",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia krzywizny pleców."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "one_arm_dumbbell_row",
+      "name": "Wiosłowanie hantlem jednorącz",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Najszerszy grzbietu",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 150.0,
+        "endAngle": 80.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "one_arm_dumbbell_row_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia rotacji tułowia poza płaszczyzną."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "seated_cable_row",
+      "name": "Wiosłowanie na wyciągu dolnym",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Mięśnie czworoboczne i równoległoboczne",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 150.0,
+        "endAngle": 80.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "seated_cable_row_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "seated_cable_row_2",
+          "metric": "hipAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj biodra względem pozycji startowej",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawienia łopatek."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "t_bar_row",
+      "name": "Wiosłowanie T-bar",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Grzbiet",
+      "equipment": [
+        "Sztanga",
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 150.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "t_bar_row_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "t_bar_row_2",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wariant z podparciem wymaga osobnej kalibracji."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "straight_arm_pulldown",
+      "name": "Ściąganie prostymi rękami na wyciągu",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Najszerszy grzbietu",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "shoulderAngle",
+        "startAngle": 135.0,
+        "endAngle": 30.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "straight_arm_pulldown_1",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "straight_arm_pulldown_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia łopatek."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "back_extension",
+      "name": "Wyprosty tułowia (hiperekstensje)",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Prostowniki grzbietu",
+      "equipment": [
+        "Ławka rzymska"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 100.0,
+        "endAngle": 160.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "back_extension_2",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia odcinka lędźwiowego.",
+        "Nie rozpoznaje przeprostu na podstawie samego kąta wewnętrznego."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "shrug",
+      "name": "Szrugsy (wzruszanie barkami)",
+      "categoryId": 3,
+      "muscleGroup": "Plecy / Czworoboczny (kaptury)",
+      "equipment": [
+        "Hantle",
+        "Sztanga"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "shoulderRiseRatio",
+        "unit": "ratio",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ],
+        "startValue": 0.02,
+        "endValue": 0.07
+      },
+      "rules": [
+        {
+          "id": "shrug_1",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "shrug_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Mały ruch, podatny na szum; wymaga kalibracji."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "crunch",
+      "name": "Brzuszki (Spięcia tułowia)",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch / Prosty brzucha",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 145.0,
+        "endAngle": 115.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "crunch_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Kąt biodra tylko przybliża ruch tułowia; nie ocenia szyi."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "sit_up",
+      "name": "Siady z leżenia (Sit-ups)",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 145.0,
+        "endAngle": 75.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "sit_up_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia obciążenia szyi."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "cable_crunch",
+      "name": "Allahy (spięcia na wyciągu klęcząc)",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch / Prosty brzucha",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 145.0,
+        "endAngle": 100.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "cable_crunch_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "cable_crunch_2",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie mierzy zgięcia poszczególnych kręgów."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "hanging_leg_raise",
+      "name": "Unoszenie nóg w zwisie na drążku",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch / Dolna część prostego",
+      "equipment": [
+        "Drążek"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 160.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "hanging_leg_raise_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia chwytu."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "lying_leg_raise",
+      "name": "Unoszenie nóg w leżeniu",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 160.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "lying_leg_raise_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "lying_leg_raise_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kontaktu lędźwi z podłożem."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "russian_twist",
+      "name": "Russian twist",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch / Skośne brzucha",
+      "equipment": [
+        "Masa ciała",
+        "Talerz"
+      ],
+      "cameraView": "front",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Rotacja osiowa nie jest wiarygodna w 2D; liczenie ręczne."
+      ],
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "ab_wheel",
+      "name": "Kółko do brzucha (Ab wheel)",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch / Mięśnie głębokie (core)",
+      "equipment": [
+        "Kółko"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "shoulderAngle",
+        "startAngle": 65.0,
+        "endAngle": 145.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "ab_wheel_1",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 140,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź ustawienie bioder w wyproście",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "ab_wheel_2",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie widzi krzywizny lędźwi ani kółka; reguła biodra tylko w końcu ruchu.",
+        "Próg zakresu barku zależy od wariantu i wymaga testów."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "plank",
+      "name": "Deska (Plank)",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch / Stabilizacja głęboka",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "hold",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "plank_1",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 165,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustaw biodra bliżej linii ciała",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "plank_2",
+          "metric": "bodyLineDeviation",
+          "operator": ">",
+          "threshold": 0.1,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymuj biodra w linii bark–kostka",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "ankle"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia napięcia mięśni ani krzywizny lędźwi."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "side_plank",
+      "name": "Deska bokiem (Side plank)",
+      "categoryId": 4,
+      "muscleGroup": "Brzuch / Skośne i stabilizacja",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "front",
+      "trackingMode": "hold",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "side_plank_1",
+          "metric": "bodyLineDeviation",
+          "operator": ">",
+          "threshold": 0.1,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymuj biodra w linii bark–kostka",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "side_plank_2",
+          "metric": "supportOffsetRatio",
+          "operator": ">",
+          "threshold": 0.2,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź ustawienie barku nad łokciem podporowym",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Kamera prostopadle do płaszczyzny ciała; nie ocenia rotacji."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "elbow",
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "overhead_press",
+      "name": "Wyciskanie żołnierskie (OHP)",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Przedni i boczny akton",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 85.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "overhead_press_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "overhead_press_2",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia toru sztangi ani chwytu."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "dumbbell_shoulder_press",
+      "name": "Wyciskanie hantli nad głową",
+      "categoryId": 5,
+      "muscleGroup": "Barki",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 85.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "dumbbell_shoulder_press_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "dumbbell_shoulder_press_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia przeprostu lędźwi w tej projekcji."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "arnold_press",
+      "name": "Wyciskanie Arnolda",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Wszystkie aktony",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 80.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "arnold_press_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "arnold_press_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia rotacji ramion i supinacji."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "face_pull",
+      "name": "Face pull",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Tył barku / Rotatory",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 150.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "face_pull_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia rotacji zewnętrznej barków."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "machine_shoulder_press",
+      "name": "Wyciskanie nad głowę na maszynie",
+      "categoryId": 5,
+      "muscleGroup": "Barki",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 85.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "machine_shoulder_press_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "machine_shoulder_press_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawień maszyny."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "lateral_raise",
+      "name": "Unoszenie hantli bokiem",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Boczny akton naramiennego",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "shoulderAngle",
+        "startAngle": 20.0,
+        "endAngle": 80.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "lateral_raise_1",
+          "metric": "shoulderAngleDifference",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj wysokość unoszenia ramion",
+          "highlight": [
+            "leftHip",
+            "leftShoulder",
+            "leftElbow",
+            "rightHip",
+            "rightShoulder",
+            "rightElbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "lateral_raise_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        },
+        {
+          "id": "lateral_raise_3",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia rotacji ramienia."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "leftElbow",
+        "leftHip",
+        "leftShoulder",
+        "rightElbow",
+        "rightHip",
+        "rightShoulder",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "cable_lateral_raise",
+      "name": "Unoszenie ramienia bokiem na wyciągu",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Boczny akton",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "shoulderAngle",
+        "startAngle": 20.0,
+        "endAngle": 80.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "cable_lateral_raise_1",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "cable_lateral_raise_2",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia toru linki."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "front_raise",
+      "name": "Unoszenie hantli przodem",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Przedni akton",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "shoulderAngle",
+        "startAngle": 20.0,
+        "endAngle": 80.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "front_raise_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "front_raise_2",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia chwytu."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "reverse_fly",
+      "name": "Odwrotne rozpiętki",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Tył barku",
+      "equipment": [
+        "Hantle",
+        "Wyciąg"
+      ],
+      "cameraView": "front",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "reverse_fly_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "reverse_fly_2",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Zakres poziomego odwodzenia zależy od perspektywy; ręczne liczenie."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "upright_row",
+      "name": "Wiosłowanie sztangą wzdłuż tułowia",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Czworoboczny",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "upright_row_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "upright_row_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia rotacji barku; zakres indywidualny."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "cross_body_stretch",
+      "name": "Przeciąganie ramienia przez klatkę",
+      "categoryId": 5,
+      "muscleGroup": "Barki / Rozciąganie",
+      "equipment": [
+        "Bez sprzętu"
+      ],
+      "cameraView": "front",
+      "trackingMode": "hold",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "cross_body_stretch_1",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia intensywności rozciągania."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "standing_calf_raise",
+      "name": "Wspięcia na palce stojąc",
+      "categoryId": 6,
+      "muscleGroup": "Łydki / Brzuchaty łydki",
+      "equipment": [
+        "Sztanga",
+        "Maszyna",
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "ankleAngle",
+        "startAngle": 90.0,
+        "endAngle": 125.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "standing_calf_raise_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "standing_calf_raise_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wymaga widoczności stopy."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "seated_calf_raise",
+      "name": "Wspięcia na palce siedząc",
+      "categoryId": 6,
+      "muscleGroup": "Łydki / Płaszczkowaty",
+      "equipment": [
+        "Maszyna",
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "ankleAngle",
+        "startAngle": 90.0,
+        "endAngle": 125.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "seated_calf_raise_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wymaga widoczności stopy."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "hip",
+        "knee"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "leg_press_calf_raise",
+      "name": "Wspięcia na palce na suwnicy",
+      "categoryId": 6,
+      "muscleGroup": "Łydki",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "ankleAngle",
+        "startAngle": 90.0,
+        "endAngle": 125.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "leg_press_calf_raise_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kontaktu stopy z platformą."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "hip",
+        "knee"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "barbell_curl",
+      "name": "Uginanie ramion ze sztangą stojąc",
+      "categoryId": 7,
+      "muscleGroup": "Biceps / Dwugłowy ramienia",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 55.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "barbell_curl_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "barbell_curl_2",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia chwytu."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "dumbbell_curl",
+      "name": "Uginanie ramion z hantlami z supinacją",
+      "categoryId": 7,
+      "muscleGroup": "Biceps",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 55.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "dumbbell_curl_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "dumbbell_curl_2",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia supinacji; analizuje wybraną stronę."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "hammer_curl",
+      "name": "Uginanie młotkowe",
+      "categoryId": 7,
+      "muscleGroup": "Biceps / Ramienno-promieniowy",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 55.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "hammer_curl_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "hammer_curl_2",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia neutralnego chwytu."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "preacher_curl",
+      "name": "Uginanie na modlitewniku",
+      "categoryId": 7,
+      "muscleGroup": "Biceps",
+      "equipment": [
+        "Sztanga",
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 145.0,
+        "endAngle": 60.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "preacher_curl_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "preacher_curl_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kontaktu ramienia z poduszką."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "cable_curl",
+      "name": "Uginanie ramion na wyciągu",
+      "categoryId": 7,
+      "muscleGroup": "Biceps",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 55.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "cable_curl_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "cable_curl_2",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wariant stojący z wyciągiem dolnym."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "concentration_curl",
+      "name": "Uginanie w skupieniu",
+      "categoryId": 7,
+      "muscleGroup": "Biceps / Szczyt bicepsa",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 150.0,
+        "endAngle": 55.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "concentration_curl_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "concentration_curl_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kontaktu łokcia z udem."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "incline_dumbbell_curl",
+      "name": "Uginanie hantli na ławce skośnej",
+      "categoryId": 7,
+      "muscleGroup": "Biceps / Głowa długa",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 55.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "incline_dumbbell_curl_1",
+          "metric": "upperArmDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj ramię",
+          "highlight": [
+            "shoulder",
+            "elbow"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "incline_dumbbell_curl_2",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawienia ławki."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "flat_barbell_bench",
+      "name": "Wyciskanie sztangi na ławce płaskiej",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "flat_barbell_bench_1",
+          "metric": "forearmVerticalDeviation",
+          "operator": ">",
+          "threshold": 25,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź ustawienie przedramienia w końcowej fazie",
+          "highlight": [
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia toru sztangi ani kontaktu z klatką."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "incline_barbell_bench",
+      "name": "Wyciskanie sztangi na ławce skośnej",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa (część obojczykowa)",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "incline_barbell_bench_1",
+          "metric": "forearmVerticalDeviation",
+          "operator": ">",
+          "threshold": 25,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź ustawienie przedramienia w końcowej fazie",
+          "highlight": [
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kąta ławki ani toru sztangi."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "decline_barbell_bench",
+      "name": "Wyciskanie sztangi na ławce ujemnej",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa (część brzuszna)",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "decline_barbell_bench_1",
+          "metric": "forearmVerticalDeviation",
+          "operator": ">",
+          "threshold": 25,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź ustawienie przedramienia w końcowej fazie",
+          "highlight": [
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kąta ławki ani toru sztangi."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "flat_dumbbell_bench",
+      "name": "Wyciskanie hantli na ławce płaskiej",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "flat_dumbbell_bench_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Kamera od strony stóp; nie ocenia głębokości hantli."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "incline_dumbbell_bench",
+      "name": "Wyciskanie hantli na ławce skośnej",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "incline_dumbbell_bench_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Kamera od strony stóp; nie ocenia kąta ławki."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "dumbbell_fly",
+      "name": "Rozpiętki z hantlami",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "wristSpanRatio",
+        "unit": "ratio",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ],
+        "startValue": 0.5,
+        "endValue": 1.8
+      },
+      "rules": [
+        {
+          "id": "dumbbell_fly_1",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "dumbbell_fly_2",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Kamera od stóp, pomiar projekcji; wymaga kalibracji."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "cable_fly",
+      "name": "Rozpiętki na bramie",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Wyciąg"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "wristSpanRatio",
+        "unit": "ratio",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ],
+        "startValue": 1.8,
+        "endValue": 0.5
+      },
+      "rules": [
+        {
+          "id": "cable_fly_1",
+          "metric": "elbowAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymaj stabilne ugięcie łokcia",
+          "highlight": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "cable_fly_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia toru linek."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "leftShoulder",
+        "leftWrist",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "pec_deck",
+      "name": "Butterfly (maszyna)",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowSpanRatio",
+        "unit": "ratio",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ],
+        "startValue": 1.7,
+        "endValue": 0.6
+      },
+      "rules": [
+        {
+          "id": "pec_deck_1",
+          "metric": "elbowAngleDifference",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj ruch obu ramion",
+          "highlight": [
+            "leftShoulder",
+            "leftElbow",
+            "leftWrist",
+            "rightShoulder",
+            "rightElbow",
+            "rightWrist"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "pec_deck_2",
+          "metric": "torsoVerticalDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz przechylenie tułowia na bok",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Dla wariantu z poduszkami pod przedramiona; wymaga kalibracji."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "leftElbow",
+        "leftShoulder",
+        "leftWrist",
+        "rightElbow",
+        "rightShoulder",
+        "rightWrist",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "machine_chest_press",
+      "name": "Wyciskanie na maszynie (klatka)",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 85.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "machine_chest_press_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 12,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "machine_chest_press_2",
+          "metric": "forearmVerticalDeviation",
+          "operator": ">",
+          "threshold": 25,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź ustawienie przedramienia w końcowej fazie",
+          "highlight": [
+            "elbow",
+            "wrist"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawień maszyny."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "push_up",
+      "name": "Pompki",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "push_up_1",
+          "metric": "bodyLineDeviation",
+          "operator": ">",
+          "threshold": 0.1,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymuj biodra w linii bark–kostka",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "push_up_2",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 160,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Utrzymuj biodra w linii ciała",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia rozstawu dłoni z boku."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "parallel_bar_dip",
+      "name": "Pompki na poręczach (dipy)",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa / Triceps",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "elbowAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "parallel_bar_dip_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "parallel_bar_dip_2",
+          "metric": "hipAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj biodra względem pozycji startowej",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia obciążenia barku; zakres indywidualny."
+      ],
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "knee",
+        "shoulder",
+        "wrist"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "chest_stretch",
+      "name": "Rozciąganie klatki piersiowej",
+      "categoryId": 8,
+      "muscleGroup": "Klatka piersiowa",
+      "equipment": [
+        "Bez sprzętu"
+      ],
+      "cameraView": "side",
+      "trackingMode": "hold",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "chest_stretch_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia intensywności rozciągania."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "romanian_deadlift",
+      "name": "Rumuński martwy ciąg",
+      "categoryId": 9,
+      "muscleGroup": "Pośladki / Dwugłowy uda",
+      "equipment": [
+        "Sztanga",
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 160.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "romanian_deadlift_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "romanian_deadlift_2",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "start",
+          "message": "Sprawdź pozycję wyjściową bioder",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia krzywizny kręgosłupa ani toru sztangi."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "hip_thrust",
+      "name": "Hip thrust ze sztangą",
+      "categoryId": 9,
+      "muscleGroup": "Pośladki / Wielki pośladkowy",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 90.0,
+        "endAngle": 160.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "hip_thrust_1",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź wyprost biodra w końcowej pozycji",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia przeprostu lędźwi ani kontaktu z ławką."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "glute_bridge",
+      "name": "Mostek biodrowy",
+      "categoryId": 9,
+      "muscleGroup": "Pośladki",
+      "equipment": [
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 100.0,
+        "endAngle": 160.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "glute_bridge_1",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź wyprost biodra w końcowej pozycji",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia napięcia pośladków."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "good_morning",
+      "name": "Good morning (sztangą)",
+      "categoryId": 9,
+      "muscleGroup": "Pośladki / Prostowniki",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 160.0,
+        "endAngle": 105.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "good_morning_1",
+          "metric": "kneeAngleDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę kąta kolana",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "good_morning_2",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "start",
+          "message": "Sprawdź pozycję wyjściową bioder",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia krzywizny pleców."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "back_squat",
+      "name": "Przysiad ze sztangą",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Uda / Czworogłowy",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "back_squat_1",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "start",
+          "message": "Sprawdź pozycję stojącą",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "back_squat_2",
+          "metric": "heelRiseRatio",
+          "operator": ">",
+          "threshold": 0.08,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź czy pięta pozostaje stabilna",
+          "highlight": [
+            "heel",
+            "footIndex",
+            "ankle",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia koślawienia kolan z boku."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "heel",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "front_squat",
+      "name": "Przysiad przedni",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Czworogłowy uda",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "front_squat_1",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "start",
+          "message": "Sprawdź pozycję stojącą",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "front_squat_2",
+          "metric": "heelRiseRatio",
+          "operator": ">",
+          "threshold": 0.08,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź czy pięta pozostaje stabilna",
+          "highlight": [
+            "heel",
+            "footIndex",
+            "ankle",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia chwytu ani sztangi."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "heel",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "goblet_squat",
+      "name": "Przysiad goblet",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Uda",
+      "equipment": [
+        "Hantle",
+        "Kettlebell"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "goblet_squat_1",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "start",
+          "message": "Sprawdź pozycję stojącą",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "goblet_squat_2",
+          "metric": "heelRiseRatio",
+          "operator": ">",
+          "threshold": 0.08,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź czy pięta pozostaje stabilna",
+          "highlight": [
+            "heel",
+            "footIndex",
+            "ankle",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia koślawienia kolan z boku."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "heel",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "hack_squat",
+      "name": "Hack przysiad (maszyna)",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Czworogłowy",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "hack_squat_1",
+          "metric": "heelRiseRatio",
+          "operator": ">",
+          "threshold": 0.08,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź czy pięta pozostaje stabilna",
+          "highlight": [
+            "heel",
+            "footIndex",
+            "ankle",
+            "knee"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kontaktu pleców z maszyną."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "heel",
+        "hip",
+        "knee"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "leg_press",
+      "name": "Wypychanie nóg na suwnicy",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Uda",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawienia miednicy ani kontaktu z oparciem."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "bulgarian_split_squat",
+      "name": "Przysiad bułgarski",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Pośladki",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "bulgarian_split_squat_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "bulgarian_split_squat_2",
+          "metric": "heelRiseRatio",
+          "operator": ">",
+          "threshold": 0.08,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź czy pięta pozostaje stabilna",
+          "highlight": [
+            "heel",
+            "footIndex",
+            "ankle",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Analizuje nogę przednią wybraną ręcznie."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "heel",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "lunge",
+      "name": "Wykroki",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Uda",
+      "equipment": [
+        "Hantle",
+        "Masa ciała"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 95.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "lunge_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "lunge_2",
+          "metric": "heelRiseRatio",
+          "operator": ">",
+          "threshold": 0.08,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Sprawdź czy pięta pozostaje stabilna",
+          "highlight": [
+            "heel",
+            "footIndex",
+            "ankle",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Analizuje nogę przednią; zmień stronę między seriami."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "footIndex",
+        "heel",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "walking_lunge",
+      "name": "Wykroki chodzone",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Uda",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "walking_lunge_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Zmiany nogi i kadru wymagają osobnego algorytmu."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "step_up",
+      "name": "Wejścia na skrzynię",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Uda",
+      "equipment": [
+        "Hantle"
+      ],
+      "cameraView": "side",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "step_up_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wejście i zejście wymaga identyfikacji stopnia i nogi prowadzącej."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "leg_extension",
+      "name": "Prostowanie nóg na maszynie",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Czworogłowy uda",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 90.0,
+        "endAngle": 155.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "leg_extension_1",
+          "metric": "hipAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj biodra względem pozycji startowej",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawienia osi maszyny."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "lying_leg_curl",
+      "name": "Uginanie nóg leżąc",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Dwugłowy uda",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "lying_leg_curl_1",
+          "metric": "hipAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj biodra względem pozycji startowej",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia kontaktu bioder z ławką."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "seated_leg_curl",
+      "name": "Uginanie nóg siedząc",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Dwugłowy uda",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "kneeAngle",
+        "startAngle": 155.0,
+        "endAngle": 85.0,
+        "unit": "degrees",
+        "startOperator": ">=",
+        "endOperator": "<=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "seated_leg_curl_1",
+          "metric": "hipAngleDeviation",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ustabilizuj biodra względem pozycji startowej",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawienia maszyny."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "sumo_deadlift",
+      "name": "Martwy ciąg sumo",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Przywodziciele / Pośladki",
+      "equipment": [
+        "Sztanga"
+      ],
+      "cameraView": "side",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "hipAngle",
+        "startAngle": 100.0,
+        "endAngle": 160.0,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "sumo_deadlift_1",
+          "metric": "kneeAngle",
+          "operator": "<",
+          "threshold": 155,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź wyprost kolan w końcowej pozycji",
+          "highlight": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "weight": 25
+        },
+        {
+          "id": "sumo_deadlift_2",
+          "metric": "hipAngle",
+          "operator": "<",
+          "threshold": 150,
+          "durationMs": 300,
+          "phase": "end",
+          "message": "Sprawdź wyprost biodra w końcowej pozycji",
+          "highlight": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "weight": 20
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia ustawienia kolan w płaszczyźnie czołowej."
+      ],
+      "requiredLandmarks": [
+        "ankle",
+        "hip",
+        "knee",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "leg_stretch",
+      "name": "Rozciąganie bioder, tyłu uda i czworogłowego",
+      "categoryId": 10,
+      "muscleGroup": "Nogi / Mobilność",
+      "equipment": [
+        "Bez sprzętu"
+      ],
+      "cameraView": "side",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Pozycje rozciągania nie zostały sprecyzowane w PDF."
+      ],
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "running",
+      "name": "Bieganie / Bieżnia",
+      "categoryId": 11,
+      "muscleGroup": "Kardio / Wydolność",
+      "equipment": [
+        "Maszyna",
+        "Bez sprzętu"
+      ],
+      "cameraView": "side",
+      "trackingMode": "time",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Nie ocenia techniki biegu bez odrębnego modelu cyklu kroku."
+      ],
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "stationary_bike",
+      "name": "Rower stacjonarny",
+      "categoryId": 11,
+      "muscleGroup": "Kardio",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "time",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "stationary_bike_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Nie ocenia dopasowania roweru ani obciążenia."
+      ],
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "rowing_ergometer",
+      "name": "Wioślarz (ergometr)",
+      "categoryId": 11,
+      "muscleGroup": "Kardio / Ogólnorozwojowe",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Sekwencja nóg, tułowia i ramion wymaga osobnej FSM."
+      ],
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "elliptical_stairs",
+      "name": "Orbitrek / Schody",
+      "categoryId": 11,
+      "muscleGroup": "Kardio",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Dwa odmienne wzorce ruchu w jednym wierszu PDF."
+      ],
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": false
+    },
+    {
+      "id": "mixed_cardio",
+      "name": "Skakanka / Marsz / Pajacyki / Burpees",
+      "categoryId": 11,
+      "muscleGroup": "Kardio / Ogólnorozwojowe",
+      "equipment": [
+        "Bez sprzętu",
+        "Skakanka"
+      ],
+      "cameraView": "front",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Cztery odmienne wzorce ruchu; należy wybrać osobny profil."
+      ],
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": false
+    },
+    {
+      "id": "jump_rope",
+      "name": "Skakanka",
+      "categoryId": 11,
+      "muscleGroup": "Kardio / Ogólnorozwojowe",
+      "equipment": [
+        "Skakanka"
+      ],
+      "cameraView": "side",
+      "trackingMode": "time",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Wariant wydzielony z pozycji zbiorczej; nie ocenia pełnego wzorca ruchu."
+      ],
+      "sourceParentId": "mixed_cardio",
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "march",
+      "name": "Marsz",
+      "categoryId": 11,
+      "muscleGroup": "Kardio / Ogólnorozwojowe",
+      "equipment": [
+        "Bez sprzętu"
+      ],
+      "cameraView": "side",
+      "trackingMode": "time",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Wariant wydzielony z pozycji zbiorczej; nie ocenia pełnego wzorca ruchu."
+      ],
+      "sourceParentId": "mixed_cardio",
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "jumping_jack",
+      "name": "Pajacyki",
+      "categoryId": 11,
+      "muscleGroup": "Kardio / Ogólnorozwojowe",
+      "equipment": [
+        "Bez sprzętu"
+      ],
+      "cameraView": "front",
+      "trackingMode": "reps",
+      "repCounter": {
+        "metric": "shoulderAngle",
+        "startAngle": 20,
+        "endAngle": 145,
+        "unit": "degrees",
+        "startOperator": "<=",
+        "endOperator": ">=",
+        "minPhaseMs": 180,
+        "minRepMs": 500,
+        "sequence": [
+          "start",
+          "end",
+          "start"
+        ]
+      },
+      "rules": [
+        {
+          "id": "jumping_jack_1",
+          "metric": "shoulderAngleDifference",
+          "operator": ">",
+          "threshold": 15,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Wyrównaj wysokość unoszenia ramion",
+          "highlight": [
+            "leftHip",
+            "leftShoulder",
+            "leftElbow",
+            "rightHip",
+            "rightShoulder",
+            "rightElbow"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wariant wydzielony z pozycji zbiorczej; nie ocenia pełnego wzorca ruchu.",
+        "Liczy cykl ramion, nie potwierdza pełnego ruchu nóg."
+      ],
+      "sourceParentId": "mixed_cardio",
+      "requiredLandmarks": [
+        "elbow",
+        "hip",
+        "leftElbow",
+        "leftHip",
+        "leftShoulder",
+        "rightElbow",
+        "rightHip",
+        "rightShoulder",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "burpee",
+      "name": "Burpees",
+      "categoryId": 11,
+      "muscleGroup": "Kardio / Ogólnorozwojowe",
+      "equipment": [
+        "Bez sprzętu"
+      ],
+      "cameraView": "side",
+      "trackingMode": "manual",
+      "repCounter": null,
+      "rules": [],
+      "analysisStatus": "manual_only",
+      "limitations": [
+        "Wariant wydzielony z pozycji zbiorczej; nie ocenia pełnego wzorca ruchu."
+      ],
+      "sourceParentId": "mixed_cardio",
+      "requiredLandmarks": [],
+      "calibrationRequired": false,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "elliptical",
+      "name": "Orbitrek",
+      "categoryId": 11,
+      "muscleGroup": "Kardio",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "time",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "elliptical_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wariant wydzielony z pozycji zbiorczej; nie ocenia pełnego wzorca ruchu."
+      ],
+      "sourceParentId": "elliptical_stairs",
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    },
+    {
+      "id": "stair_climber",
+      "name": "Schody",
+      "categoryId": 11,
+      "muscleGroup": "Kardio",
+      "equipment": [
+        "Maszyna"
+      ],
+      "cameraView": "side",
+      "trackingMode": "time",
+      "repCounter": null,
+      "rules": [
+        {
+          "id": "stair_climber_1",
+          "metric": "torsoDeviation",
+          "operator": ">",
+          "threshold": 20,
+          "durationMs": 300,
+          "phase": "all",
+          "message": "Ogranicz zmianę pochylenia tułowia",
+          "highlight": [
+            "shoulder",
+            "hip"
+          ],
+          "weight": 25
+        }
+      ],
+      "analysisStatus": "experimental",
+      "limitations": [
+        "Wariant wydzielony z pozycji zbiorczej; nie ocenia pełnego wzorca ruchu."
+      ],
+      "sourceParentId": "elliptical_stairs",
+      "requiredLandmarks": [
+        "hip",
+        "shoulder"
+      ],
+      "calibrationRequired": true,
+      "thresholdStatus": "unvalidated_example",
+      "scoreEnabledByDefault": false,
+      "selectable": true
+    }
+  ]
+}
