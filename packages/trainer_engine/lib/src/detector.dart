@@ -143,10 +143,18 @@ class RepetitionDetector {
     switch (_state) {
       case 'low':
         _trackExtreme(t, v, true);
-        if (v > lo + h) _leave('rising', t, v);
+        if (v > lo + h) {
+          final r = _leave('rising', t, v);
+          finished ??= r.$1;
+          countedNow = countedNow || r.$2;
+        }
       case 'high':
         _trackExtreme(t, v, false);
-        if (v < hi - h) _leave('falling', t, v);
+        if (v < hi - h) {
+          final r = _leave('falling', t, v);
+          finished ??= r.$1;
+          countedNow = countedNow || r.$2;
+        }
       case 'rising':
         if (v >= hi && elapsed >= cfg.minPhaseMs) {
           _transition('high', t, v);
@@ -227,11 +235,15 @@ class RepetitionDetector {
     }
   }
 
-  void _leave(String next, double t, double v) {
+  /// Leaves a position state; the boundary is the last time the signal was at its extreme.
+  /// When a new movement starts before the previous cycle settled, that cycle is finalized
+  /// here and returned so it is still recorded (fast back-to-back reps used to drop it).
+  (RepCycle?, bool) _leave(String next, double t, double v) {
     final boundary = _extreme?.$1 ?? t;
     final from = _state!;
+    (RepCycle?, bool) out = (null, false);
     if (from == cfg.startPosition) {
-      if (_cycle != null) _finalize(boundary);
+      if (_cycle != null) out = _finalize(boundary);
       final ev = _extreme?.$2 ?? v;
       _cycle = _Cycle(boundary, math.max(_stateSince, boundary - _setupWindowMs), math.min(v, ev), math.max(v, ev));
     } else if (_cycle != null) {
@@ -240,6 +252,7 @@ class RepetitionDetector {
     _state = next;
     _stateSince = boundary;
     _extreme = null;
+    return out;
   }
 
   void _transition(String next, double t, double v) {

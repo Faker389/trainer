@@ -155,7 +155,12 @@ class ExerciseAnalyzer {
     _calibration = CalibrationMonitor(def, calibration);
     if (storedBaseline != null) _calibration.restore(storedBaseline);
     _recognizer = RuleBasedRecognizer(candidates == null || candidates.isEmpty ? [def] : candidates);
-    _extractor = FeatureExtractor({...featuresOf(def), ..._recognizer.requiredFeatures}.toList());
+    _extractor = FeatureExtractor(<String>{
+      ...featuresOf(def),
+      ..._recognizer.requiredFeatures,
+      if (altSignal(def.repetition.signal) case final s?) s,
+      if (def.postureGate case final g?) g.feature,
+    }.toList());
     _detector = RepetitionDetector(def.repetition, def.movementPhases);
     _feedback = FeedbackEngine(feedback);
   }
@@ -231,7 +236,19 @@ class ExerciseAnalyzer {
       while (_frames.isNotEmpty && _frames.first.timestamp < cutoff) {
         _frames.removeAt(0);
       }
-      final update = _detector.update(ts, bf.features[exercise.repetition.signal]);
+      var signal = bf.features[signalForView(exercise.repetition.signal, view.view)];
+      final gate = exercise.postureGate;
+      // The gate feature (trunk inclination) is only reliable in side-ish views: in a
+      // front/rear view of a prone exercise the body axis points at the camera.
+      if (gate != null && signal != null && (view.view == CameraView.side || view.view == CameraView.frontSide)) {
+        final gf = bf.features[gate.feature];
+        if (gf != null && ((gate.min != null && gf.value < gate.min!) || (gate.max != null && gf.value > gate.max!))) {
+          signal = null;
+          final msg = Msg.wrongPosture(exercise.name);
+          _feedback.offerSystem(FeedbackKind.setup, msg, ts, voice: msg, key: 'posture');
+        }
+      }
+      final update = _detector.update(ts, signal);
       phase = update.phase;
       inRep = update.inRep;
       _checkLive(bf, phase, ts, view.view, view.confidence);

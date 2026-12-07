@@ -7,6 +7,7 @@ import '../data/dates.dart';
 import '../data/models.dart';
 import '../data/stats.dart';
 import '../data/store.dart';
+import 'exercise_screen.dart';
 import 'widgets.dart';
 
 /// Guided workout: walks through the day's planned exercises one by one
@@ -117,6 +118,7 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
                       ),
                     ),
                   ),
+                  if (_restLeft > 0) _RestSuggestions(exercise: store.exercise(ids[_index])!),
                   _RestBar(
                     left: _restLeft,
                     total: _restChoice,
@@ -196,6 +198,82 @@ class _RestBar extends StatelessWidget {
               ),
             ]),
     );
+  }
+}
+
+/* ---------------- rest suggestions ---------------- */
+
+/// Shown while the rest timer runs: other exercises for the same muscle group,
+/// different-equipment ones first, so the user can swap when the gear is taken.
+class _RestSuggestions extends StatelessWidget {
+  final Exercise exercise;
+  const _RestSuggestions({required this.exercise});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final alts = store.exercises
+        .where((e) => e.id != exercise.id && e.category == exercise.category)
+        .toList()
+      ..sort((a, b) => (a.equipment == exercise.equipment ? 1 : 0) - (b.equipment == exercise.equipment ? 1 : 0));
+    if (alts.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: Text('Zajęte? Inne na ${exercise.category.label.toLowerCase()}:',
+            style: TextStyle(color: context.shade(0.54), fontSize: 12, fontWeight: FontWeight.w600)),
+      ),
+      SizedBox(
+        height: 74,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: alts.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final e = alts[i];
+            final otherEq = e.equipment != exercise.equipment;
+            return SizedBox(
+              width: 170,
+              child: Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => openExercise(context, e.id),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(e.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      const Spacer(),
+                      Row(children: [
+                        Icon(otherEq ? Icons.autorenew : Icons.fitness_center,
+                            size: 13, color: otherEq ? scheme.primary : context.shade(0.54)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(e.equipment.isEmpty ? 'Bez sprzętu' : e.equipment,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: otherEq ? scheme.primary : context.shade(0.54),
+                                  fontWeight: otherEq ? FontWeight.w700 : FontWeight.w400)),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: 4),
+    ]);
   }
 }
 

@@ -43,6 +43,7 @@ abstract final class Msg {
   static const tooFar = 'Jesteś za daleko. Podejdź bliżej kamery.';
   static const tooDark = 'Obraz jest ciemny. Doświetl pomieszczenie, żeby analiza była dokładniejsza.';
   static String wrongView(String view) => 'Ustaw się $view.';
+  static String wrongPosture(String name) => 'Pozycja nie pasuje do ćwiczenia „$name". Ustaw się jak do tej serii.';
   static const standStill = 'Stań prosto i nie ruszaj się przez chwilę.';
   static const calibrating = 'Kalibracja... nie ruszaj się.';
   static const ready = 'Gotowe. Możesz zaczynać.';

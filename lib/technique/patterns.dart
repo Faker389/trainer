@@ -4,8 +4,9 @@ import '../data/models.dart';
 
 /// Engine definition used by the camera check: the dedicated one (with technique rules) when the engine has it,
 /// otherwise a movement-pattern definition that calibrates, tracks the skeleton and counts reps.
+/// The definition focuses on the muscle groups marked for the exercise ([Exercise.muscles] / [Exercise.category]).
 ExerciseDefinition techniqueDefinitionFor(Exercise ex) =>
-    (ex.engineId != null ? exercises[ex.engineId] : null) ?? patternDefinition(ex.pattern, ex.name);
+    (ex.engineId != null ? exercises[ex.engineId] : null) ?? patternDefinition(ex);
 
 bool hasFullAnalysis(Exercise ex) => ex.engineId != null && exercises.containsKey(ex.engineId);
 
@@ -15,7 +16,75 @@ bool countsReps(Exercise ex) =>
 const _legs = ['leftShoulder', 'rightShoulder', 'leftHip', 'rightHip', 'leftKnee', 'rightKnee', 'leftAnkle', 'rightAnkle'];
 const _arms = ['leftElbow', 'rightElbow', 'leftWrist', 'rightWrist'];
 const _feet = ['leftFootIndex', 'rightFootIndex'];
+const _shoulders = ['leftShoulder', 'rightShoulder'];
+const _hips = ['leftHip', 'rightHip'];
+const _calvesFocus = ['leftKnee', 'rightKnee', 'leftHeel', 'rightHeel', 'leftFootIndex', 'rightFootIndex'];
 const _occludable = ['leftHeel', 'rightHeel', 'leftFootIndex', 'rightFootIndex'];
+
+/// Landmarks the rep signal actually consumes — drives the per-view required list,
+/// so a front view of a push-up does not demand ankles it cannot see.
+List<String> _signalLandmarks(String signal) => switch (signal) {
+      'elbowAngle' => const [..._shoulders, ..._arms],
+      'shoulderAngle' => const [..._shoulders, ..._hips, ..._arms],
+      'kneeAngle' => const [..._hips, 'leftKnee', 'rightKnee', 'leftAnkle', 'rightAnkle'],
+      'hipAngle' => const [..._shoulders, ..._hips, 'leftKnee', 'rightKnee'],
+      'ankleAngle' =>
+        const ['leftKnee', 'rightKnee', 'leftAnkle', 'rightAnkle', 'leftHeel', 'rightHeel', ..._feet],
+      'bodyLineAngle' => const [..._shoulders, ..._hips, 'leftAnkle', 'rightAnkle'],
+      'trunkInclination' => const [..._shoulders, ..._hips],
+      _ => _legs,
+    };
+
+/// Expected trunk inclination for exercises done lying / prone, keyed by exercise id.
+/// A rep signal measured outside the range is ignored — e.g. an upright squat can no
+/// longer be counted in the middle of a push-up set.
+const _postureGates = <String, (double? min, double? max)>{
+  'push-up': (55, null),
+  'plank': (55, null),
+  'side-plank': (55, null),
+  'bench-press': (50, null),
+  'decline-bench-press': (50, null),
+  'db-bench-press': (50, null),
+  'db-fly': (50, null),
+  'incline-bench-press': (40, null),
+  'incline-db-press': (40, null),
+  'incline-db-curl': (40, null),
+  'lying-leg-curl': (55, null),
+  'lying-leg-raise': (55, null),
+  'glute-bridge': (55, null),
+  'hip-thrust': (45, null),
+  'back-extension': (45, null),
+  'crunch': (40, null),
+  'cable-crunch': (35, null),
+};
+
+/// Joints the check focuses on for the exercise's marked muscle group — on top of the
+/// shoulders/hips/knees/ankles chain that body calibration always needs.
+const _focusLandmarks = <MuscleCategory, List<String>>{
+  MuscleCategory.chest: _arms,
+  MuscleCategory.back: _arms,
+  MuscleCategory.shoulders: _arms,
+  MuscleCategory.biceps: _arms,
+  MuscleCategory.triceps: _arms,
+  MuscleCategory.forearms: _arms,
+  MuscleCategory.calves: _calvesFocus,
+  MuscleCategory.cardio: _arms,
+};
+
+/// Joint metrics measured and shown for the exercise's marked muscle group.
+const _focusMetrics = <MuscleCategory, List<String>>{
+  MuscleCategory.chest: ['elbowAngle', 'shoulderAngle'],
+  MuscleCategory.shoulders: ['shoulderAngle', 'elbowAngle'],
+  MuscleCategory.biceps: ['elbowAngle'],
+  MuscleCategory.triceps: ['elbowAngle'],
+  MuscleCategory.forearms: ['elbowAngle', 'forearmInclination'],
+  MuscleCategory.back: ['elbowAngle', 'trunkInclination'],
+  MuscleCategory.legs: ['kneeAngle', 'hipAngle'],
+  MuscleCategory.glutes: ['hipAngle', 'kneeAngle'],
+  MuscleCategory.calves: ['ankleAngle'],
+  MuscleCategory.core: ['hipAngle', 'bodyLineAngle'],
+  MuscleCategory.cardio: ['kneeAngle'],
+};
 
 const _fullBody = 'Całe ciało (razem ze stopami) musi być w kadrze, bo z niego liczona jest kalibracja.';
 const _sideSetup = 'Postaw telefon bokiem do siebie, ok. 2,5–3 m dalej, na wysokości bioder. $_fullBody';
@@ -208,21 +277,33 @@ const _specs = <TechniquePattern, _Spec>{
       labels: ('', '', 'Ruch', '')),
 };
 
-ExerciseDefinition patternDefinition(TechniquePattern pattern, String name) {
+ExerciseDefinition patternDefinition(Exercise ex) {
+  final pattern = ex.pattern;
   final s = _specs[pattern]!;
   final (lowL, risingL, highL, fallingL) = s.labels;
   final fromLow = s.start == 'low';
+  final focus = _focusLandmarks[ex.category] ?? const <String>[];
+  final metrics = {...s.metrics, ...?_focusMetrics[ex.category]}.toList();
+  final gate = _postureGates[ex.id];
+  final frontRequired = {..._shoulders, ..._signalLandmarks(s.signal), ...s.extra, ...focus}.toList();
   return ExerciseDefinition(
     id: 'pattern-${pattern.name}',
-    name: name,
+    name: ex.name,
     family: pattern.name,
-    requiredLandmarks: [..._legs, ...s.extra],
+    requiredLandmarks: {..._legs, ...s.extra, ...focus}.toList(),
+    requiredLandmarksByView: {
+      CameraView.front: frontRequired,
+      CameraView.rear: frontRequired,
+      CameraView.frontSide: frontRequired,
+    },
     requireSides: 'near',
+    postureGate: gate == null ? null : (feature: 'trunkInclination', min: gate.$1, max: gate.$2),
     preferredCameraAngle: s.view,
     allowedCameraAngles: const [CameraView.side, CameraView.frontSide, CameraView.front, CameraView.rear],
     cameraSetup: s.setup,
     calibrationPose: s.calibration,
-    occludableLandmarks: s.extra.contains('leftFootIndex') ? const ['leftHeel', 'rightHeel'] : _occludable,
+    occludableLandmarks:
+        s.extra.contains('leftFootIndex') || ex.category == MuscleCategory.calves ? const ['leftHeel', 'rightHeel'] : _occludable,
     movementPhases: [
       PhaseDefinition('LOW', fromLow ? PhaseKind.start : PhaseKind.end, lowL),
       PhaseDefinition('RISING', PhaseKind.concentric, risingL),
@@ -246,7 +327,7 @@ ExerciseDefinition patternDefinition(TechniquePattern pattern, String name) {
     evaluationRules: const [],
     scoringConfiguration: const {},
     recognition: const [],
-    comparisonFeatures: s.metrics,
+    comparisonFeatures: metrics,
     keyCheckpoints: const [],
   );
 }

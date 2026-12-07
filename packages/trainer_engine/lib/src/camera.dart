@@ -485,15 +485,22 @@ BodyBaseline? aggregateBaseline(List<Segments> samples, [double? q]) {
     return v[math.min(v.length - 1, (q * (v.length - 1)).floor())];
   }
 
-  final torso = pick('torso'), thigh = pick('thigh'), shin = pick('shin');
-  if (torso == null || torso == 0 || thigh == null || thigh == 0 || shin == null || shin == 0) return null;
+  // Fallbacks let calibration pass when the view occludes a segment (e.g. feet in a
+  // front-view push-up): approximate it from whatever was actually measured.
+  final shoulderWidth = pick('shoulderWidth'), upperArm = pick('upperArm'), forearm = pick('forearm');
+  final torso = pick('torso') ??
+      (shoulderWidth != null ? shoulderWidth * 1.6 : null) ??
+      (upperArm != null && forearm != null ? (upperArm + forearm) * 1.1 : null);
+  if (torso == null || torso == 0) return null;
+  final thigh = pick('thigh') ?? torso * 0.9;
+  final shin = pick('shin') ?? torso * 0.9;
   return BodyBaseline(
     torso: torso,
     thigh: thigh,
     shin: shin,
-    upperArm: pick('upperArm') ?? torso * 0.6,
-    forearm: pick('forearm') ?? torso * 0.5,
-    shoulderWidth: pick('shoulderWidth') ?? torso * 0.8,
+    upperArm: upperArm ?? torso * 0.6,
+    forearm: forearm ?? torso * 0.5,
+    shoulderWidth: shoulderWidth ?? torso * 0.8,
     hipWidth: pick('hipWidth') ?? torso * 0.5,
     legLength: thigh + shin,
     height: pick('height') ?? torso + thigh + shin + torso * 0.35,
@@ -501,8 +508,8 @@ BodyBaseline? aggregateBaseline(List<Segments> samples, [double? q]) {
 }
 
 List<String> requiredFor(ExerciseDefinition def, CameraView view, Side nearSide) {
-  if (def.requireSides == 'both' || (view != CameraView.side && view != CameraView.frontSide))
-    return def.requiredLandmarks;
+  final base = def.requiredLandmarksByView[view] ?? def.requiredLandmarks;
+  if (def.requireSides == 'both' || (view != CameraView.side && view != CameraView.frontSide)) return base;
   final far = otherSide(nearSide).name;
-  return def.requiredLandmarks.where((n) => !n.startsWith(far)).toList();
+  return base.where((n) => !n.startsWith(far)).toList();
 }

@@ -63,12 +63,16 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
     final cameras = _cameras;
     return Scaffold(
       appBar: AppBar(title: const Text('Sprawdź technikę')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+        child: ListView(
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          children: [
           Text(ex.name, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Card(
+            margin: EdgeInsets.zero,
             child: ListTile(
               leading: Icon(full ? Icons.verified : Icons.accessibility_new,
                   color: full ? Theme.of(context).colorScheme.primary : Colors.amber),
@@ -81,27 +85,44 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
                       : 'Szkielet na żywo i kąty stawów. Liczenie powtórzeń nie dotyczy tego ćwiczenia.'),
             ),
           ),
-          if (_cameraError != null)
+          if (_cameraError != null) ...[
+            const SizedBox(height: 12),
             Card(
+              margin: EdgeInsets.zero,
               color: Colors.red.shade900,
               child: Padding(padding: const EdgeInsets.all(12), child: Text('Kamera niedostępna: $_cameraError')),
             ),
+          ],
+          const SizedBox(height: 12),
           Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.center_focus_strong),
+              title: Text('AI skupia się na: ${ex.category.label}'),
+              subtitle: Text(
+                  ex.muscles.isEmpty ? 'Cała sylwetka' : 'Oznaczone partie: ${ex.muscles.join(', ')}'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text('Ustawienie kamery: ${def.cameraSetup}'),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (cameras == null)
             const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
-          else
+          else ...[
             DropdownButtonFormField<CameraDescription>(
               value: _camera,
               decoration: const InputDecoration(labelText: 'Kamera'),
               items: [for (final c in cameras) DropdownMenuItem(value: c, child: Text(_camLabel(c)))],
               onChanged: (c) => setState(() => _camera = c),
             ),
+            const SizedBox(height: 12),
+          ],
           DropdownButtonFormField<ResolutionPreset>(
             value: _resolution,
             decoration: const InputDecoration(labelText: 'Rozdzielczość'),
@@ -133,6 +154,7 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
                       builder: (_) => LiveScreen(
                         exercise: def,
                         camera: _camera!,
+                        cameras: cameras ?? const [],
                         resolution: _resolution,
                         accurateModel: _accurate,
                         voice: _voice,
@@ -142,7 +164,8 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
           ),
           const SizedBox(height: 16),
           Text(Msg.disclaimer, style: TextStyle(color: context.shade(0.54), fontSize: 12)),
-        ],
+          ],
+        ),
       ),
     );
   }

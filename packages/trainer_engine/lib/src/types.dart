@@ -344,8 +344,15 @@ class ExerciseDefinition {
   final String family;
   final List<String> requiredLandmarks;
 
+  /// Per-view overrides of requiredLandmarks — keeps only what the exercise's
+  /// signal and metrics consume in that view (e.g. no ankles in a front-view push-up).
+  final Map<CameraView, List<String>> requiredLandmarksByView;
+
   /// 'near' | 'both'
   final String requireSides;
+
+  /// Expected body posture; the rep signal counts only while the gate feature is in range.
+  final ({String feature, double? min, double? max})? postureGate;
   final CameraView preferredCameraAngle;
   final List<CameraView> allowedCameraAngles;
   final String cameraSetup;
@@ -366,7 +373,9 @@ class ExerciseDefinition {
     required this.name,
     required this.family,
     required this.requiredLandmarks,
+    this.requiredLandmarksByView = const {},
     required this.requireSides,
+    this.postureGate,
     required this.preferredCameraAngle,
     required this.allowedCameraAngles,
     required this.cameraSetup,

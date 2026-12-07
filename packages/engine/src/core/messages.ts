@@ -45,6 +45,7 @@ export const MESSAGES = {
     tooFar: "Jesteś za daleko. Podejdź bliżej kamery.",
     tooDark: "Obraz jest ciemny. Doświetl pomieszczenie, żeby analiza była dokładniejsza.",
     wrongView: (view: string) => `Ustaw się ${view}.`,
+    wrongPosture: (name: string) => `Pozycja nie pasuje do ćwiczenia „${name}". Ustaw się jak do tej serii.`,
     standStill: "Stań prosto i nie ruszaj się przez chwilę.",
     calibrating: "Kalibracja... nie ruszaj się.",
     ready: "Gotowe. Możesz zaczynać.",

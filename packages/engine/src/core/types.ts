@@ -313,8 +313,20 @@ export interface ExerciseDefinition {
   /** Movement family used for recognition alternatives. */
   family: "hinge" | "squat" | "press" | "pull" | "lunge" | "bridge";
   requiredLandmarks: LandmarkName[];
+  /**
+   * Per-view overrides of requiredLandmarks. In a front/rear view of e.g. a push-up the
+   * ankles are routinely occluded — they are not needed by the rep signal, so the view
+   * keeps only the landmarks the exercise's signal and metrics actually consume.
+   */
+  requiredLandmarksByView?: Partial<Record<CameraView, LandmarkName[]>>;
   /** "near": in side views only the near-side counterparts of requiredLandmarks must be visible. */
   requireSides: "near" | "both";
+  /**
+   * Expected body posture for this exercise. When the gate feature is measurable and falls
+   * outside [min, max], the repetition signal is treated as absent — this stops e.g. squats
+   * (upright trunk) from being counted during a push-up set (prone trunk).
+   */
+  postureGate?: { feature: string; min?: number; max?: number };
   preferredCameraAngle: CameraView;
   allowedCameraAngles: CameraView[];
   cameraSetup: string;

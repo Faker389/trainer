@@ -131,6 +131,21 @@ function minOfSides(name: string): FeatureSpec {
   };
 }
 
+function maxOfSides(name: string): FeatureSpec {
+  return {
+    group: "joint",
+    unit: "deg",
+    description: `Większy (bardziej wyprostowany) z lewego i prawego: ${name}`,
+    compute: (ctx) => {
+      const l = sidedAngles[`left${name}`]!.compute(ctx);
+      const r = sidedAngles[`right${name}`]!.compute(ctx);
+      if (l && r) return l.value >= r.value ? l : r;
+      const one = l ?? r;
+      return one ? { value: one.value, confidence: one.confidence * 0.6 } : null;
+    },
+  };
+}
+
 function sideDiff(name: string): FeatureSpec {
   return {
     group: "alignment",
@@ -148,6 +163,14 @@ export const FEATURES: Record<string, FeatureSpec> = {
   ...sidedAngles,
   minElbowAngle: minOfSides("ElbowAngle"),
   minKneeAngle: minOfSides("KneeAngle"),
+  minHipAngle: minOfSides("HipAngle"),
+  minShoulderAngle: minOfSides("ShoulderAngle"),
+  minAnkleAngle: minOfSides("AnkleAngle"),
+  maxElbowAngle: maxOfSides("ElbowAngle"),
+  maxKneeAngle: maxOfSides("KneeAngle"),
+  maxHipAngle: maxOfSides("HipAngle"),
+  maxShoulderAngle: maxOfSides("ShoulderAngle"),
+  maxAnkleAngle: maxOfSides("AnkleAngle"),
   elbowAngleDiff: sideDiff("ElbowAngle"),
   kneeAngleDiff: sideDiff("KneeAngle"),
   hipAngleDiff: sideDiff("HipAngle"),
@@ -436,4 +459,25 @@ export function baseFeatureName(name: string): string {
   if (name.endsWith(".velocity")) return name.slice(0, -9);
   if (name.endsWith(".accel")) return name.slice(0, -6);
   return name;
+}
+
+/**
+ * In front/rear views both sides are equally reliable, so the repetition signal
+ * follows the working limb whichever side of the phone it is: min-of-sides for
+ * flexion patterns, max-of-sides for raises/extensions.
+ */
+const FRONT_ALT_SIGNAL: Record<string, string> = {
+  elbowAngle: "minElbowAngle",
+  kneeAngle: "minKneeAngle",
+  hipAngle: "minHipAngle",
+  shoulderAngle: "maxShoulderAngle",
+  ankleAngle: "maxAnkleAngle",
+};
+
+export function signalForView(signal: string, view: CameraView): string {
+  return view === "front" || view === "rear" ? (FRONT_ALT_SIGNAL[signal] ?? signal) : signal;
+}
+
+export function altSignal(signal: string): string | undefined {
+  return FRONT_ALT_SIGNAL[signal];
 }

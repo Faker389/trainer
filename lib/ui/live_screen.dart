@@ -17,6 +17,7 @@ import 'skeleton_painter.dart';
 class LiveScreen extends StatefulWidget {
   final ExerciseDefinition exercise;
   final CameraDescription camera;
+  final List<CameraDescription> cameras;
   final ResolutionPreset resolution;
   final bool accurateModel;
   final bool voice;
@@ -27,6 +28,7 @@ class LiveScreen extends StatefulWidget {
     super.key,
     required this.exercise,
     required this.camera,
+    this.cameras = const [],
     required this.resolution,
     required this.accurateModel,
     required this.voice,
@@ -48,21 +50,29 @@ class _LiveScreenState extends State<LiveScreen> {
   CameraController? _controller;
   late final mlkit.PoseDetector _detector;
   late final ExerciseAnalyzer _analyzer;
+  late CameraDescription _camera;
   final _tts = FlutterTts();
   final _clock = Stopwatch()..start();
   bool _busy = false;
   bool _closing = false;
+  bool _switching = false;
+
+  /// Lustrzany podgląd dla tylnej kamery — jak lustro na siłowni.
+  /// Przednia kamera jest odbita z natury, więc dotyczy tylko tylnej.
+  bool _mirror = true;
   String? _error;
   String? _frameError;
   LiveState? _state;
   double? _brightness;
   double _lastBrightnessAt = double.negativeInfinity;
 
-  bool get _front => widget.camera.lensDirection == CameraLensDirection.front;
+  List<CameraDescription> get _cams => widget.cameras.isNotEmpty ? widget.cameras : [widget.camera];
+  bool get _front => _camera.lensDirection == CameraLensDirection.front;
 
   @override
   void initState() {
     super.initState();
+    _camera = widget.camera;
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _detector = mlkit.PoseDetector(
       options: mlkit.PoseDetectorOptions(
@@ -78,9 +88,29 @@ class _LiveScreenState extends State<LiveScreen> {
     _startCamera();
   }
 
+  Future<void> _flipCamera() async {
+    final cams = _cams;
+    if (cams.length < 2 || _switching || _closing) return;
+    _switching = true;
+    final c = _controller;
+    _controller = null;
+    if (c != null) {
+      if (c.value.isStreamingImages) await c.stopImageStream().catchError((_) {});
+      await c.dispose();
+    }
+    if (mounted) {
+      setState(() {
+        _error = null;
+        _camera = cams[(cams.indexOf(_camera) + 1) % cams.length];
+      });
+    }
+    await _startCamera();
+    _switching = false;
+  }
+
   Future<void> _startCamera() async {
     final controller = CameraController(
-      widget.camera,
+      _camera,
       widget.resolution,
       enableAudio: false,
       imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
@@ -154,7 +184,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   int _rotation() {
-    final sensor = widget.camera.sensorOrientation;
+    final sensor = _camera.sensorOrientation;
     if (Platform.isIOS) return sensor;
     final device = _orientations[_controller?.value.deviceOrientation ?? DeviceOrientation.portraitUp] ?? 0;
     return _front ? (sensor + device) % 360 : (sensor - device + 360) % 360;
@@ -268,7 +298,24 @@ class _LiveScreenState extends State<LiveScreen> {
     final state = _state;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(title: Text(widget.exercise.name)),
+      appBar: AppBar(
+        title: Text(widget.exercise.name),
+        actions: [
+          if (_cams.length > 1)
+            IconButton(
+              icon: const Icon(Icons.cameraswitch),
+              tooltip: 'Odwróć kamerę (przód/tył)',
+              onPressed: _switching ? null : _flipCamera,
+            ),
+          if (!_front)
+            IconButton(
+              icon: Icon(_mirror ? Icons.flip : Icons.flip_outlined,
+                  color: _mirror ? Theme.of(context).colorScheme.primary : null),
+              tooltip: 'Lustrzany podgląd (jak lustro)',
+              onPressed: () => setState(() => _mirror = !_mirror),
+            ),
+        ],
+      ),
       body: _error != null
           ? Center(child: Text('Kamera niedostępna: $_error'))
           : controller == null || !controller.value.isInitialized
@@ -276,21 +323,27 @@ class _LiveScreenState extends State<LiveScreen> {
               : Stack(
                   children: [
                     Center(
-                      child: Stack(
-                        children: [
-                          CameraPreview(controller),
-                          if (state != null)
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: SkeletonPainter(
-                                  pose: state.pose,
-                                  aspect: state.aspect,
-                                  mirror: _front,
-                                  color: _statusColor(state.status),
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: !_front && _mirror
+                            ? (Matrix4.identity()..scaleByDouble(-1.0, 1.0, 1.0, 1.0))
+                            : Matrix4.identity(),
+                        child: Stack(
+                          children: [
+                            CameraPreview(controller),
+                            if (state != null)
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: SkeletonPainter(
+                                    pose: state.pose,
+                                    aspect: state.aspect,
+                                    mirror: _front,
+                                    color: _statusColor(state.status),
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     if (state != null) _Hud(state: state),

@@ -121,11 +121,19 @@ export class RepetitionDetector {
     switch (this.state) {
       case "low":
         this.trackExtreme(t, v, "min");
-        if (v > lo + h) this.leavePosition("rising", t, v);
+        if (v > lo + h) {
+          const r = this.leavePosition("rising", t, v);
+          if (r.cycle) finished = r.cycle;
+          countedNow = countedNow || r.countedNow;
+        }
         break;
       case "high":
         this.trackExtreme(t, v, "max");
-        if (v < hi - h) this.leavePosition("falling", t, v);
+        if (v < hi - h) {
+          const r = this.leavePosition("falling", t, v);
+          if (r.cycle) finished = r.cycle;
+          countedNow = countedNow || r.countedNow;
+        }
         break;
       case "rising":
         if (v >= hi && elapsed >= minPhaseMs) {
@@ -209,14 +217,19 @@ export class RepetitionDetector {
     else if (near) this.extreme = { t, v: this.extreme.v };
   }
 
-  /** Leave a position state; the boundary is the last time the signal was at its extreme. */
-  private leavePosition(next: State, t: number, v: number): void {
+  /**
+   * Leave a position state; the boundary is the last time the signal was at its extreme.
+   * When a new movement starts before the previous cycle settled, that cycle is finalized
+   * here and returned so it is still recorded (fast back-to-back reps used to drop it).
+   */
+  private leavePosition(next: State, t: number, v: number): { cycle: RepCycle | null; countedNow: boolean } {
     const boundary = this.extreme?.t ?? t;
     const from = this.state!;
+    let out: { cycle: RepCycle | null; countedNow: boolean } = { cycle: null, countedNow: false };
     if (from === this.cfg.startPosition) {
       if (this.cycle) {
         // A new movement starts before the previous cycle settled.
-        this.finalize(boundary);
+        out = this.finalize(boundary);
       }
       this.cycle = {
         start: boundary,
@@ -237,6 +250,7 @@ export class RepetitionDetector {
     this.state = next;
     this.stateSince = boundary;
     this.extreme = null;
+    return out;
   }
 
   private transition(next: State, t: number, v: number): void {

@@ -24,7 +24,7 @@ import { ContinuityMonitor } from "../camera/continuity";
 import { ViewTracker } from "../camera/view";
 import { evaluateRepetition, evaluateRule, severityFromBands, type RepContext, type RuleOutcome, type RuleOverrides } from "../evaluation/rules";
 import { FeatureExtractor } from "../features/extractor";
-import { FEATURES } from "../features/registry";
+import { FEATURES, altSignal, signalForView } from "../features/registry";
 import { FeedbackEngine, type FeedbackItem, type FeedbackOptions } from "../feedback/engine";
 import { LandmarkFilter, type LandmarkFilterOptions } from "../filtering/landmarkFilter";
 import { coefficientOfVariation, mean, percentile, resample, std } from "../geometry/stats";
@@ -154,7 +154,14 @@ export class ExerciseAnalyzer {
     if (cfg.profile?.bodyBaseline) this.calibration.restore(cfg.profile.bodyBaseline);
     this.recognizer = new RuleBasedRecognizer(candidates);
     this.extractor = new FeatureExtractor({
-      features: [...new Set([...featuresOf(def), ...this.recognizer.requiredFeatures])],
+      features: [
+        ...new Set([
+          ...featuresOf(def),
+          ...this.recognizer.requiredFeatures,
+          ...(altSignal(def.repetition.signal) ? [altSignal(def.repetition.signal)!] : []),
+          ...(def.postureGate ? [def.postureGate.feature] : []),
+        ]),
+      ],
     });
     this.detector = new RepetitionDetector(def.repetition, def.movementPhases);
     this.feedback = new FeedbackEngine(cfg.feedback);
@@ -225,7 +232,20 @@ export class ExerciseAnalyzer {
       const cutoff = ts - this.bufferMs;
       while (this.frames.length && this.frames[0]!.timestamp < cutoff) this.frames.shift();
 
-      const update = this.detector.update(ts, bf.features[this.exercise.repetition.signal] ?? null);
+      let signal = bf.features[signalForView(this.exercise.repetition.signal, view.view)] ?? null;
+      const gate = this.exercise.postureGate;
+      // The gate feature (trunk inclination) is only reliable in side-ish views: in a
+      // front/rear view of a prone exercise the body axis points at the camera.
+      if (gate && signal && (view.view === "side" || view.view === "front-side")) {
+        const gf = bf.features[gate.feature];
+        const wrong = gf && ((gate.min !== undefined && gf.value < gate.min) || (gate.max !== undefined && gf.value > gate.max));
+        if (wrong) {
+          signal = null;
+          const msg = MESSAGES.calibration.wrongPosture(this.exercise.name);
+          this.feedback.offerSystem("setup", msg, ts, { voice: msg, key: "posture" });
+        }
+      }
+      const update = this.detector.update(ts, signal);
       phase = update.phase;
       inRep = update.inRep;
       this.checkLive(bf, phase, ts, view.view, view.confidence);

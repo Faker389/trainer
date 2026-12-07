@@ -253,17 +253,23 @@ export function aggregateBaseline(samples: Partial<BodyBaseline>[], q?: number):
     const sorted = [...v].sort((a, b) => a - b);
     return sorted[Math.min(sorted.length - 1, Math.floor(q * (sorted.length - 1)))];
   };
-  const torso = pick("torso");
-  const thigh = pick("thigh");
-  const shin = pick("shin");
-  if (!torso || !thigh || !shin) return null;
+  // Fallbacks let calibration pass when the view occludes a segment (e.g. feet in a
+  // front-view push-up): approximate it from whatever was actually measured.
+  const shoulderWidth = pick("shoulderWidth");
+  const upperArm = pick("upperArm");
+  const forearm = pick("forearm");
+  const torso = pick("torso") ?? (shoulderWidth ? shoulderWidth * 1.6 : undefined) ??
+    (upperArm && forearm ? (upperArm + forearm) * 1.1 : undefined);
+  if (!torso) return null;
+  const thigh = pick("thigh") ?? torso * 0.9;
+  const shin = pick("shin") ?? torso * 0.9;
   return {
     torso,
     thigh,
     shin,
-    upperArm: pick("upperArm") ?? torso * 0.6,
-    forearm: pick("forearm") ?? torso * 0.5,
-    shoulderWidth: pick("shoulderWidth") ?? torso * 0.8,
+    upperArm: upperArm ?? torso * 0.6,
+    forearm: forearm ?? torso * 0.5,
+    shoulderWidth: shoulderWidth ?? torso * 0.8,
     hipWidth: pick("hipWidth") ?? torso * 0.5,
     legLength: thigh + shin,
     height: pick("height") ?? torso + thigh + shin + torso * 0.35,
@@ -272,7 +278,8 @@ export function aggregateBaseline(samples: Partial<BodyBaseline>[], q?: number):
 
 /** Landmarks that must be visible for the current view. */
 export function requiredFor(def: ExerciseDefinition, view: CameraView, nearSide: Side): LandmarkName[] {
-  if (def.requireSides === "both" || (view !== "side" && view !== "front-side")) return def.requiredLandmarks;
+  const base = def.requiredLandmarksByView?.[view] ?? def.requiredLandmarks;
+  if (def.requireSides === "both" || (view !== "side" && view !== "front-side")) return base;
   const far = nearSide === "left" ? "right" : "left";
-  return def.requiredLandmarks.filter((n) => !n.startsWith(far));
+  return base.filter((n) => !n.startsWith(far));
 }

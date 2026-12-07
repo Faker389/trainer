@@ -143,6 +143,14 @@ FeatureSpec _minOfSides(String name) => FeatureSpec('joint', 'deg', 'Mniejszy z 
       return one == null ? null : Measurement(one.value, one.confidence * 0.6);
     });
 
+FeatureSpec _maxOfSides(String name) => FeatureSpec('joint', 'deg', 'Większy z lewego i prawego: $name', (ctx) {
+      final l = _sidedAngles['left$name']!.compute(ctx);
+      final r = _sidedAngles['right$name']!.compute(ctx);
+      if (l != null && r != null) return l.value >= r.value ? l : r;
+      final one = l ?? r;
+      return one == null ? null : Measurement(one.value, one.confidence * 0.6);
+    });
+
 FeatureSpec _sideDiff(String name) => FeatureSpec('alignment', 'deg', 'Różnica lewa-prawa: $name', (ctx) {
       final l = _sidedAngles['left$name']!.compute(ctx);
       final r = _sidedAngles['right$name']!.compute(ctx);
@@ -155,6 +163,14 @@ final Map<String, FeatureSpec> features = {
   ..._sidedAngles,
   'minElbowAngle': _minOfSides('ElbowAngle'),
   'minKneeAngle': _minOfSides('KneeAngle'),
+  'minHipAngle': _minOfSides('HipAngle'),
+  'minShoulderAngle': _minOfSides('ShoulderAngle'),
+  'minAnkleAngle': _minOfSides('AnkleAngle'),
+  'maxElbowAngle': _maxOfSides('ElbowAngle'),
+  'maxKneeAngle': _maxOfSides('KneeAngle'),
+  'maxHipAngle': _maxOfSides('HipAngle'),
+  'maxShoulderAngle': _maxOfSides('ShoulderAngle'),
+  'maxAnkleAngle': _maxOfSides('AnkleAngle'),
   'elbowAngleDiff': _sideDiff('ElbowAngle'),
   'kneeAngleDiff': _sideDiff('KneeAngle'),
   'hipAngleDiff': _sideDiff('HipAngle'),
@@ -302,6 +318,22 @@ String baseFeatureName(String n) {
   if (n.endsWith('.accel')) return n.substring(0, n.length - 6);
   return n;
 }
+
+/// In front/rear views both sides are equally reliable, so the repetition signal
+/// follows the working limb whichever side of the phone it is: min-of-sides for
+/// flexion patterns, max-of-sides for raises/extensions.
+const _frontAltSignal = {
+  'elbowAngle': 'minElbowAngle',
+  'kneeAngle': 'minKneeAngle',
+  'hipAngle': 'minHipAngle',
+  'shoulderAngle': 'maxShoulderAngle',
+  'ankleAngle': 'maxAnkleAngle',
+};
+
+String signalForView(String signal, CameraView view) =>
+    view == CameraView.front || view == CameraView.rear ? _frontAltSignal[signal] ?? signal : signal;
+
+String? altSignal(String signal) => _frontAltSignal[signal];
 
 bool isKnownFeature(String n) => features.containsKey(baseFeatureName(n));
 
