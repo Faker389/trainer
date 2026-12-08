@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'geometry.dart';
+import 'landmarks.dart';
 import 'types.dart';
 
 /* ---------------- series ---------------- */
@@ -200,6 +201,7 @@ RuleOutcome evaluateRule(ErrorDefinition rule, RepContext ctx) {
           category: rule.category,
           measured: MeasuredValue(roundTo(value, 3), thr, unit),
           repIndex: ctx.repIndex,
+          affectedJoints: expandLandmarkNames(rule.joints),
         ));
   }
 

@@ -339,6 +339,8 @@ class _LiveScreenState extends State<LiveScreen> {
                                     aspect: state.aspect,
                                     mirror: _front,
                                     color: _statusColor(state.status),
+                                    jointColors: _errorJointColors(state).$1,
+                                    linkColors: _errorJointColors(state).$2,
                                   ),
                                 ),
                               ),
@@ -368,6 +370,34 @@ class _LiveScreenState extends State<LiveScreen> {
                 ),
     );
   }
+}
+
+/// Per-joint and per-bone colors for landmarks involved in live-detected
+/// errors. Highest severity wins when several errors touch the same joint.
+(Map<String, Color>, Map<String, Color>) _errorJointColors(LiveState state) {
+  if (state.currentErrors.isEmpty) return const ({}, {});
+  const rank = {Severity.low: 1, Severity.moderate: 2, Severity.high: 3};
+  final sev = <String, Severity>{};
+  for (final e in state.currentErrors) {
+    for (final j in e.affectedJoints) {
+      final prev = sev[j];
+      if (prev == null || rank[e.severity]! > rank[prev]!) sev[j] = e.severity;
+    }
+  }
+  if (sev.isEmpty) return const ({}, {});
+  Color colorOf(Severity s) => switch (s) {
+        Severity.high => Colors.red.shade600,
+        Severity.moderate => Colors.orange.shade700,
+        _ => Colors.yellow.shade700,
+      };
+  final joints = {for (final e in sev.entries) e.key: colorOf(e.value)};
+  final links = <String, Color>{};
+  for (final (a, b) in skeletonConnections) {
+    final sa = sev[a], sb = sev[b];
+    if (sa == null || sb == null) continue;
+    links['$a-$b'] = colorOf(rank[sa]! >= rank[sb]! ? sa : sb);
+  }
+  return (joints, links);
 }
 
 Color _statusColor(AnalyzerStatus s) => switch (s) {
@@ -406,7 +436,10 @@ class _Hud extends StatelessWidget {
         children: [
           Row(
             children: [
-              _Chip(label: 'Powtórzenia', value: '${state.repCount}'),
+              if (state.holdActive || state.holdCount > 0)
+                _Chip(label: 'Utrzymanie', value: '${(state.totalHoldMs / 1000).toStringAsFixed(0)} s')
+              else
+                _Chip(label: 'Powtórzenia', value: '${state.repCount}'),
               const SizedBox(width: 8),
               if (state.setScore != null) _Chip(label: 'Ocena', value: '${state.setScore}'),
               const Spacer(),

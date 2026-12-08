@@ -311,6 +311,9 @@ class ErrorDefinition {
   final bool safetyCritical;
   final Adjustable? adjustable;
   final String label;
+
+  /// Joints to highlight on the skeleton overlay when this error fires.
+  final List<String> joints;
   const ErrorDefinition({
     required this.type,
     required this.label,
@@ -326,6 +329,7 @@ class ErrorDefinition {
     this.recommendedAction,
     this.safetyCritical = false,
     this.adjustable,
+    this.joints = const [],
   });
 }
 
@@ -368,6 +372,15 @@ class ExerciseDefinition {
   final List<String> comparisonFeatures;
   final List<LiveCheck> liveChecks;
   final List<String> keyCheckpoints;
+
+  /// 'reps' | 'hold' | 'time' | 'tracking'
+  final String trackingMode;
+
+  /// Imported profiles start as experimental: no validated numeric score is shown.
+  final bool experimental;
+
+  /// Version tag of the technique profile, shown in the report.
+  final String? profileVersion;
   const ExerciseDefinition({
     required this.id,
     required this.name,
@@ -388,7 +401,10 @@ class ExerciseDefinition {
     required this.recognition,
     required this.comparisonFeatures,
     this.liveChecks = const [],
-    required this.keyCheckpoints,
+    this.keyCheckpoints = const [],
+    this.trackingMode = 'reps',
+    this.experimental = false,
+    this.profileVersion,
   });
 
   ErrorDefinition? rule(String type) {
@@ -431,6 +447,9 @@ class TechniqueError {
   final String category;
   final MeasuredValue? measured;
   final int? repIndex;
+
+  /// Skeleton landmarks responsible for the visualisation of this error.
+  final List<String> affectedJoints;
   const TechniqueError({
     required this.id,
     required this.type,
@@ -447,6 +466,7 @@ class TechniqueError {
     required this.category,
     this.measured,
     this.repIndex,
+    this.affectedJoints = const [],
   });
 
   TechniqueError copyWith({String? id, int? repIndex, double? confidence, Severity? severity}) => TechniqueError(
@@ -465,6 +485,7 @@ class TechniqueError {
         category: category,
         measured: measured,
         repIndex: repIndex ?? this.repIndex,
+        affectedJoints: affectedJoints,
       );
 }
 
@@ -637,7 +658,24 @@ class Tempo {
 
 class TechniqueAnalysis {
   final String exerciseId;
+
+  /// Version tag of the technique profile used for this analysis.
+  final String? profileVersion;
+
+  /// The profile was experimental: scores are not shown as validated numbers.
+  final bool experimental;
   final int repetitionCount;
+
+  /// Hold-mode sets: total time in position, number of holds, longest hold (ms).
+  final double holdMs;
+  final int holdCount;
+  final double longestHoldMs;
+
+  /// 0..1 share of rules that could be evaluated (measured, not skipped).
+  final double measurableRatio;
+
+  /// Pose frames actually analysed (tracked positions) during the set.
+  final int trackedPositions;
   final int partialRepetitions;
   final List<ExerciseRepetition> repetitions;
   final int? averageTechniqueScore;
@@ -655,7 +693,14 @@ class TechniqueAnalysis {
   final String engineVersion;
   const TechniqueAnalysis({
     required this.exerciseId,
+    this.profileVersion,
+    this.experimental = false,
     required this.repetitionCount,
+    this.holdMs = 0,
+    this.holdCount = 0,
+    this.longestHoldMs = 0,
+    this.measurableRatio = 1,
+    this.trackedPositions = 0,
     required this.partialRepetitions,
     required this.repetitions,
     required this.averageTechniqueScore,

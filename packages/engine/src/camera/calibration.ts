@@ -2,6 +2,7 @@ import { MESSAGES } from "../core/messages";
 import type { LandmarkName, Side } from "../core/landmarks";
 import type { CalibrationStatus, CameraView, ExerciseDefinition, NormalizedFrame } from "../core/types";
 import { type BodyBaseline, measureSegments, pointOk } from "../features/body";
+import { REFERENCE_CAPTURE } from "../features/registry";
 import { inclinationFromVertical, jointAngle } from "../geometry/vector";
 import { median } from "../geometry/stats";
 import { bodyBox } from "./normalize";
@@ -20,6 +21,8 @@ export interface CalibrationState {
   analysisAllowed: boolean;
   /** How the body baseline was obtained: a still standing pose, segments observed during movement, or a stored profile. */
   baselineSource: "standing" | "motion" | "stored" | null;
+  /** Median values captured in the stillness window for baseline-deviation metrics. */
+  referenceValues: Record<string, number>;
 }
 
 export interface CalibrationOptions {
@@ -71,6 +74,8 @@ export class CalibrationMonitor {
   private motionSince: number | null = null;
   private motionSamples: Partial<BodyBaseline>[] = [];
   private baselineSource: CalibrationState["baselineSource"] = null;
+  private refSamples = new Map<string, number[]>();
+  private refValues: Record<string, number> = {};
   private readonly opts: CalibrationOptions;
 
   constructor(private readonly def: ExerciseDefinition, opts: Partial<CalibrationOptions> = {}) {
@@ -82,9 +87,30 @@ export class CalibrationMonitor {
     this.baseline = null;
     this.samples = [];
     this.stillSince = null;
+    this.anchor = null;
     this.motionSince = null;
     this.motionSamples = [];
     this.baselineSource = null;
+    this.refSamples = new Map();
+    this.refValues = {};
+  }
+
+  /** Samples the raw values backing the baseline-deviation metrics (see REFERENCE_CAPTURE). */
+  private collectRef(frame: NormalizedFrame, side: Side): void {
+    for (const [name, fn] of Object.entries(REFERENCE_CAPTURE)) {
+      const m = fn(frame.points, side);
+      if (m && Number.isFinite(m.value)) {
+        const list = this.refSamples.get(name) ?? [];
+        list.push(m.value);
+        this.refSamples.set(name, list);
+      }
+    }
+  }
+
+  private finalizeRefs(): void {
+    const out: Record<string, number> = {};
+    for (const [k, v] of this.refSamples) out[k] = median(v);
+    this.refValues = out;
   }
 
   /** Use a stored baseline (e.g. from a previous set) and skip the stillness capture. */
@@ -169,6 +195,7 @@ export class CalibrationMonitor {
     }
     if (this.motionSince === null) this.motionSince = t;
     this.motionSamples.push(measureSegments(frame.points, nearSide, this.opts.minVisibility));
+    this.collectRef(frame, nearSide);
     if (this.def.calibrationPose === "standing" && !isStanding(frame, nearSide)) {
       this.resetStillness();
       const motionProgress = Math.min(1, (t - this.motionSince) / this.opts.motionCalibrationMs);
@@ -177,6 +204,7 @@ export class CalibrationMonitor {
         if (baseline) {
           this.baseline = baseline;
           this.baselineSource = "motion";
+          this.finalizeRefs();
           this.status = "READY";
           return this.state([MESSAGES.calibration.ready, ...guidance], missing, view.view, 1);
         }
@@ -194,11 +222,13 @@ export class CalibrationMonitor {
       this.samples = [];
     }
     this.samples.push(measureSegments(frame.points, nearSide, this.opts.minVisibility));
+    this.collectRef(frame, nearSide);
     const progress = Math.min(1, (t - (this.stillSince ?? t)) / this.opts.stillnessMs);
     if (progress >= 1) {
       this.baseline = aggregateBaseline(this.samples);
       if (this.baseline) {
         this.baselineSource = "standing";
+        this.finalizeRefs();
         this.status = "READY";
         return this.state([MESSAGES.calibration.ready, ...guidance], missing, view.view, 1);
       }
@@ -228,6 +258,7 @@ export class CalibrationMonitor {
       view,
       analysisAllowed: this.status === "READY",
       baselineSource: this.baselineSource,
+      referenceValues: this.refValues,
     };
   }
 }

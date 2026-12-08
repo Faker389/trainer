@@ -76,6 +76,23 @@ export function sided(side: Side, base: "Shoulder" | "Elbow" | "Wrist" | "Index"
   return `${side}${base}` as LandmarkName;
 }
 
+const SIDED_BASES = new Set(["eye", "ear", "shoulder", "elbow", "wrist", "index", "hip", "knee", "ankle", "heel", "footIndex"]);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Expands profile rule names into canonical landmark names: sided bases
+ * ("shoulder") become ["leftShoulder","rightShoulder"]; canonical names pass
+ * through unchanged; unknown names are dropped.
+ */
+export function expandLandmarkNames(names: readonly string[] | undefined): LandmarkName[] {
+  const out: LandmarkName[] = [];
+  for (const n of names ?? []) {
+    if ((LANDMARK_NAMES as readonly string[]).includes(n)) out.push(n as LandmarkName);
+    else if (SIDED_BASES.has(n)) out.push(`left${cap(n)}` as LandmarkName, `right${cap(n)}` as LandmarkName);
+  }
+  return out;
+}
+
 export function otherSide(side: Side): Side {
   return side === "left" ? "right" : "left";
 }

@@ -74,7 +74,9 @@ class _HowToTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final def = techniqueDefinitionFor(ex);
     final howTo = howToFor(ex, def);
-    final full = hasFullAnalysis(ex);
+    final support = techniqueSupportFor(ex);
+    final full = support == TechniqueSupport.full;
+    final experimental = support == TechniqueSupport.experimental;
     final scheme = Theme.of(context).colorScheme;
     return ListView(padding: const EdgeInsets.only(bottom: 32), children: [
       AspectRatio(
@@ -128,16 +130,23 @@ class _HowToTab extends StatelessWidget {
                 Icon(full ? Icons.verified : Icons.accessibility_new, color: full ? scheme.primary : Colors.amber),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(full ? 'Pełna analiza techniki AI' : 'Śledzenie sylwetki kamerą',
+                  child: Text(
+                      full
+                          ? 'Pełna analiza techniki AI'
+                          : experimental
+                              ? 'Analiza techniki AI (eksperymentalna)'
+                              : 'Śledzenie sylwetki kamerą',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ]),
               const SizedBox(height: 6),
               Text(full
                   ? 'Kamera liczy powtórzenia, wykrywa błędy techniki i podpowiada głosowo.'
-                  : countsReps(ex)
-                      ? 'Kamera rysuje szkielet, pokazuje kąty stawów i liczy powtórzenia.'
-                      : 'Kamera rysuje szkielet i pokazuje kąty stawów.'),
+                  : experimental
+                      ? 'Kamera liczy powtórzenia i wykrywa błędy — progi jeszcze niezweryfikowane.'
+                      : countsReps(ex)
+                          ? 'Kamera rysuje szkielet, pokazuje kąty stawów i liczy powtórzenia.'
+                          : 'Kamera rysuje szkielet i pokazuje kąty stawów.'),
               const SizedBox(height: 10),
               FilledButton.icon(
                 icon: const Icon(Icons.videocam),

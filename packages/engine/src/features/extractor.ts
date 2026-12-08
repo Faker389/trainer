@@ -37,10 +37,16 @@ export class FeatureExtractor {
     return this.base;
   }
 
-  extract(frame: NormalizedFrame, view: CameraView, nearSide: Side, baseline: BodyBaseline | null): BiomechanicalFrame {
+  extract(
+    frame: NormalizedFrame,
+    view: CameraView,
+    nearSide: Side,
+    baseline: BodyBaseline | null,
+    reference?: Record<string, number>,
+  ): BiomechanicalFrame {
     const pose = frame.points;
     const facing = estimateFacing(frame, nearSide);
-    const ctx: FeatureContext = { pose, nearSide, view, baseline, facing, minConfidence: this.minConfidence };
+    const ctx: FeatureContext = { pose, nearSide, view, baseline, facing, minConfidence: this.minConfidence, reference };
     const jointAngles: FeatureMap = {};
     const alignmentMetrics: FeatureMap = {};
     const features: FeatureMap = {};

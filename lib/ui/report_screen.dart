@@ -57,14 +57,52 @@ class ReportScreen extends StatelessWidget {
             spacing: 12,
             runSpacing: 12,
             children: [
-              _Stat('Powtórzenia', '${r.repetitionCount}'),
+              if (r.holdCount > 0 || r.holdMs > 0) ...[
+                _Stat('Czas w pozycji', '${(r.holdMs / 1000).toStringAsFixed(0)} s'),
+                _Stat('Utrzymań', '${r.holdCount}'),
+                if (r.longestHoldMs > 0) _Stat('Najdłużej', '${(r.longestHoldMs / 1000).toStringAsFixed(0)} s'),
+              ] else
+                _Stat('Powtórzenia', '${r.repetitionCount}'),
               if (r.partialRepetitions > 0) _Stat('Niepełne', '${r.partialRepetitions}'),
               if (exercise.evaluationRules.isNotEmpty) ...[
-                _Stat('Ocena techniki', r.averageTechniqueScore?.toString() ?? '–'),
+                // Experimental profiles intentionally hide the numeric score.
+                if (!r.experimental) _Stat('Ocena techniki', r.averageTechniqueScore?.toString() ?? '–'),
                 _Stat('Pewność analizy', '${(r.analysisConfidence * 100).round()}%'),
+                _Stat('Oceniono parametrów', '${(r.measurableRatio * 100).round()}%'),
               ],
               if (r.consistency != null) _Stat('Powtarzalność', '${r.consistency}'),
             ],
+          ),
+          if (r.detectedErrors.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Card(
+                color: Colors.orange.shade900.withValues(alpha: 0.35),
+                child: ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.error_outline),
+                  title: const Text('Najczęstszy błąd'),
+                  subtitle: Text('${r.detectedErrors.first.label} — ${r.detectedErrors.first.count}×'),
+                ),
+              ),
+            ),
+          if (r.experimental || r.profileVersion != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Profil: ${r.profileVersion ?? exercise.id}${r.experimental ? ' (eksperymentalny — progi niezweryfikowane)' : ''}',
+                style: TextStyle(color: context.shade(0.6), fontSize: 12),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Analiza: ${r.processingMetrics.framesAnalysed}/${r.processingMetrics.framesReceived} klatek, '
+              '${r.processingMetrics.effectiveFps.toStringAsFixed(1)} fps, '
+              'silnik ${r.processingMetrics.meanEngineMs.toStringAsFixed(1)} ms (p95 ${r.processingMetrics.p95EngineMs.toStringAsFixed(1)} ms)'
+              '${r.processingMetrics.meanInferenceMs != null ? ', ML Kit ${r.processingMetrics.meanInferenceMs!.toStringAsFixed(0)} ms' : ''}',
+              style: TextStyle(color: context.shade(0.6), fontSize: 12),
+            ),
           ),
           if (_canLog) ...[
             const SizedBox(height: 16),
@@ -82,7 +120,8 @@ class ReportScreen extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.warning_amber, color: e.maxSeverity == Severity.high ? Colors.red : Colors.orange),
                 title: Text(e.label),
-                subtitle: Text('${e.correction}\nPowtórzenia: ${e.repIndices.join(', ')}'),
+                subtitle: Text(
+                    '${e.correction}\n${e.repIndices.isEmpty ? 'Podczas utrzymania pozycji' : 'Powtórzenia: ${e.repIndices.join(', ')}'}'),
               ),
           ],
           if (r.recommendations.isNotEmpty) ...[

@@ -7,6 +7,7 @@ import 'features.dart';
 import 'feedback.dart';
 import 'filtering.dart';
 import 'geometry.dart';
+import 'hold.dart';
 import 'landmarks.dart';
 import 'messages.dart';
 import 'recognition.dart';
@@ -47,6 +48,12 @@ class LiveState {
   final FeedbackItem? feedback;
   final List<FeedbackItem> visualCues;
   final List<TechniqueError> currentErrors;
+
+  /// Isometric holds (trackingMode 'hold'): active flag, current/total time, count.
+  final bool holdActive;
+  final double holdMs;
+  final double totalHoldMs;
+  final int holdCount;
   final bool stopSetRecommended;
   final double engineMs;
   const LiveState({
@@ -71,6 +78,10 @@ class LiveState {
     required this.feedback,
     required this.visualCues,
     required this.currentErrors,
+    required this.holdActive,
+    required this.holdMs,
+    required this.totalHoldMs,
+    required this.holdCount,
     required this.stopSetRecommended,
     required this.engineMs,
   });
@@ -118,6 +129,12 @@ class ExerciseAnalyzer {
   final _repFrames = <List<BiomechanicalFrame>>[];
   final _repetitions = <ExerciseRepetition>[];
   final _provisional = <String, TechniqueError>{};
+  final _hold = HoldMonitor();
+  HoldState? _lastHold;
+  HoldState? _finalHold;
+
+  /// Live-rule errors raised while a hold was in progress (hold mode has no reps).
+  final _holdErrors = <TechniqueError>[];
   final _offered = <String>{};
   final _liveSince = <String, double>{};
   String? _lastPhase;
@@ -215,6 +232,8 @@ class ExerciseAnalyzer {
               ? AnalyzerStatus.paused
               : AnalyzerStatus.calibrating;
       inRep = _detector.update(ts, null).inRep;
+      // Tracking lost: pause/finalize any open hold.
+      _lastHold = _hold.update(ts, false);
       final top = cal.guidance.isNotEmpty ? cal.guidance.first : null;
       if (top != null && top != _lastGuidance) {
         _feedback.offerSystem(FeedbackKind.setup, top, ts, voice: top, key: 'setup:$top');
@@ -230,12 +249,38 @@ class ExerciseAnalyzer {
         _feedback.offerSystem(FeedbackKind.info, Msg.ready, ts, voice: 'Gotowe', priority: 5, key: 'ready');
       }
       _lastGuidance = null;
-      final bf = _extractor.extract(nframe, view.view, nearSide, cal.baseline);
+      final bf = _extractor.extract(nframe, view.view, nearSide, cal.baseline, cal.referenceValues);
       _frames.add(bf);
       final cutoff = ts - bufferMs;
       while (_frames.isNotEmpty && _frames.first.timestamp < cutoff) {
         _frames.removeAt(0);
       }
+      if (exercise.trackingMode == 'hold') {
+        // Isometric exercise: the posture gate doubles as the in-position check;
+        // without a gate the hold runs whenever the exercise is tracked.
+        var inPos = true;
+        final gate = exercise.postureGate;
+        if (gate != null && (view.view == CameraView.side || view.view == CameraView.frontSide)) {
+          final gf = bf.features[gate.feature];
+          if (gf != null &&
+              ((gate.min != null && gf.value < gate.min!) || (gate.max != null && gf.value > gate.max!))) {
+            inPos = false;
+          }
+        }
+        final wasActive = _lastHold?.active ?? false;
+        final hs = _lastHold = _hold.update(ts, inPos);
+        phase = hs.active ? 'HOLD' : null;
+        if (wasActive && !hs.active) {
+          // Hold ended: the next hold may raise the same live rules again.
+          _provisional.clear();
+          _offered.removeWhere((k) => k.startsWith('${exercise.id}-'));
+        }
+        _checkLive(bf, phase, ts, view.view, view.confidence);
+      } else if (exercise.trackingMode == 'tracking' || exercise.trackingMode == 'time') {
+        phase = null;
+        inRep = false;
+        _checkLive(bf, null, ts, view.view, view.confidence);
+      } else {
       var signal = bf.features[signalForView(exercise.repetition.signal, view.view)];
       final gate = exercise.postureGate;
       // The gate feature (trunk inclination) is only reliable in side-ish views: in a
@@ -260,6 +305,7 @@ class ExerciseAnalyzer {
             voice: '${update.repCount}', key: 'rep:${update.repCount}');
       }
       if (update.finished != null) newRep = _finishRepetition(update.finished!, view.view, view.confidence);
+      }
     }
     _lastPhase = phase;
 
@@ -291,6 +337,10 @@ class ExerciseAnalyzer {
       feedback: fb.emit,
       visualCues: fb.visual,
       currentErrors: _provisional.values.toList(),
+      holdActive: _lastHold?.active ?? false,
+      holdMs: _lastHold?.currentMs ?? 0,
+      totalHoldMs: _lastHold?.totalMs ?? 0,
+      holdCount: _lastHold?.count ?? 0,
       stopSetRecommended: _stopSet,
       engineMs: engineMs,
     );
@@ -302,6 +352,7 @@ class ExerciseAnalyzer {
   TechniqueAnalysis endSet() {
     final open = _detector.flush(_lastTs);
     if (open != null) _finishRepetition(open, _dominantView(), 0.8);
+    _finalHold = _hold.flush(_lastTs);
     return _buildReport();
   }
 
@@ -374,7 +425,9 @@ class ExerciseAnalyzer {
       final c = rule.condition;
       final f = bf.features[c.feature!];
       final thr = overrides.thresholds[rule.type] ?? c.threshold;
-      final confidence = f != null ? f.confidence * rule.reliability * (0.6 + 0.4 * viewConfidence) : 0.0;
+      // 'unknown' view = classifier undecided, not a wrong view — neutral factor.
+      final vc = view == CameraView.unknown ? 0.5 : viewConfidence;
+      final confidence = f != null ? f.confidence * rule.reliability * (0.6 + 0.4 * vc) : 0.0;
       final deviation = f != null ? (c.compare == '>' ? f.value - thr : thr - f.value) : 0.0;
       final bad = f != null &&
           phase != null &&
@@ -406,8 +459,10 @@ class ExerciseAnalyzer {
         category: rule.category,
         measured: MeasuredValue(roundTo(f.value, 3), thr, features[c.feature!]?.unit ?? ''),
         repIndex: repIndex,
+        affectedJoints: expandLandmarkNames(rule.joints),
       );
       _provisional[err.type] = err;
+      if (exercise.trackingMode == 'hold') _holdErrors.add(err);
       _feedback.offerError(err, rule.importance, ts, immediate: true);
     }
   }
@@ -494,7 +549,7 @@ class ExerciseAnalyzer {
       ],
       biomechanicalMetrics: metrics,
       detectedErrors: errors,
-      techniqueScore: breakdown.score,
+      techniqueScore: exercise.experimental ? null : breakdown.score,
       analysisConfidence: breakdown.analysisConfidence,
       breakdown: breakdown,
       incomplete: !raw.complete,
@@ -570,15 +625,22 @@ class ExerciseAnalyzer {
     final scores = [for (final r in scored) r.techniqueScore!.toDouble()];
 
     final agg = <String, _Agg>{};
+    void addErr(TechniqueError e, [int? repIndex]) {
+      final a = agg.putIfAbsent(
+          e.type, () => _Agg(e, def.rule(e.type)?.label ?? 'Niepełny zakres ruchu'));
+      a.meanConfidence = (a.meanConfidence * a.count + e.confidence) / (a.count + 1);
+      a.count++;
+      if (repIndex != null) a.repIndices.add(repIndex);
+      if (_severityRank[e.severity]! > _severityRank[a.maxSeverity]!) a.maxSeverity = e.severity;
+    }
+
     for (final r in reps) {
       for (final e in r.detectedErrors) {
-        final a = agg.putIfAbsent(
-            e.type, () => _Agg(e, def.rule(e.type)?.label ?? 'Niepełny zakres ruchu'));
-        a.meanConfidence = (a.meanConfidence * a.count + e.confidence) / (a.count + 1);
-        a.count++;
-        a.repIndices.add(r.index);
-        if (_severityRank[e.severity]! > _severityRank[a.maxSeverity]!) a.maxSeverity = e.severity;
+        addErr(e, r.index);
       }
+    }
+    for (final e in _holdErrors) {
+      addErr(e);
     }
     double weight(_Agg a) => _severityRank[a.maxSeverity]! * a.count * roundTo(a.meanConfidence, 2);
     final aggList = agg.values.toList()..sort((a, b) => weight(b).compareTo(weight(a)));
@@ -637,8 +699,11 @@ class ExerciseAnalyzer {
     if (unmeasured.isNotEmpty) {
       recommendations.add(Msg.unmeasurable(unmeasured.keys.take(4).join(', ').toLowerCase()));
     }
-    if (reps.isEmpty) {
+    if (reps.isEmpty && def.trackingMode == 'reps') {
       recommendations.add('Nie wykryto żadnego powtórzenia. Sprawdź ustawienie kamery i wykonaj pełny ruch.');
+    }
+    if (reps.isEmpty && def.trackingMode == 'hold' && (_finalHold?.count ?? 0) == 0) {
+      recommendations.add('Nie wykryto utrzymania pozycji. Sprawdź ustawienie kamery i zajmij właściwą postać.');
     }
 
     final viewTotal = _viewVotes.values.fold<int>(0, (a, b) => a + b);
@@ -671,13 +736,24 @@ class ExerciseAnalyzer {
       safetyNotes.add(
           'Część ocen (np. pozycja pleców, tor sztangi) opiera się na pośrednich wskaźnikach z obrazu 2D i ma ograniczoną dokładność.');
     }
+    if (def.experimental) {
+      safetyNotes.add(
+          'Profil eksperymentalny: progi techniczne nie są zweryfikowane, a ocena punktowa nie jest prezentowana.');
+    }
     final confs = [for (final r in complete) r.analysisConfidence];
+    var unmeasuredTotal = 0;
+    for (final r in complete) {
+      unmeasuredTotal += r.breakdown.unmeasured.length;
+    }
+    final totalChecks =
+        def.evaluationRules.length * math.max(1, complete.length + _holdErrors.length);
+    final hold = _finalHold ?? _lastHold;
     return TechniqueAnalysis(
       exerciseId: def.id,
       repetitionCount: complete.length,
       partialRepetitions: reps.length - complete.length,
       repetitions: List.unmodifiable(reps),
-      averageTechniqueScore: scores.isEmpty ? null : jsRound(mean(scores)),
+      averageTechniqueScore: def.experimental || scores.isEmpty ? null : jsRound(mean(scores)),
       analysisConfidence:
           confs.isEmpty ? 0 : roundTo(mean(confs) * math.min(1, 0.5 + cameraQuality.usableFrameRatio), 2),
       detectedErrors: detectedErrors,
@@ -692,6 +768,15 @@ class ExerciseAnalyzer {
       recognition: recognition,
       safetyNotes: safetyNotes,
       engineVersion: engineVersion,
+      profileVersion: def.profileVersion,
+      experimental: def.experimental,
+      trackedPositions: _framesAnalysed,
+      measurableRatio: def.evaluationRules.isEmpty
+          ? 1
+          : roundTo(clampD(1 - unmeasuredTotal / math.max(1, totalChecks), 0, 1), 2),
+      holdMs: hold != null ? jsRound(hold.totalMs).toDouble() : 0,
+      holdCount: hold?.count ?? 0,
+      longestHoldMs: hold != null ? jsRound(hold.longestMs).toDouble() : 0,
     );
   }
 }

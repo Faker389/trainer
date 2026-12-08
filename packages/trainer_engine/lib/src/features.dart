@@ -15,7 +15,11 @@ class FeatureContext {
   /// +1 when the athlete faces +x in the image, -1 when facing -x.
   final int facing;
   final double minConfidence;
-  const FeatureContext(this.pose, this.nearSide, this.view, this.baseline, this.facing, this.minConfidence);
+
+  /// Raw values captured during stillness calibration, keyed by deviation-metric name.
+  final Map<String, double>? reference;
+  const FeatureContext(this.pose, this.nearSide, this.view, this.baseline, this.facing, this.minConfidence,
+      [this.reference]);
 }
 
 class FeatureSpec {
@@ -159,6 +163,66 @@ FeatureSpec _sideDiff(String name) => FeatureSpec('alignment', 'deg', 'Różnica
           : null;
     });
 
+Measurement? _segOrient(Pose p, String a, String b) {
+  final pa = p[a], pb = p[b];
+  if (!pointOk(pa, 0.4) || !pointOk(pb, 0.4)) return null;
+  final v = inclinationFromVertical(pa!, pb!);
+  return v == null ? null : Measurement(v, math.min(pa.confidence, pb.confidence));
+}
+
+Measurement? _segJoint(Pose p, String a, String b, String c) {
+  final pa = p[a], pb = p[b], pc = p[c];
+  if (!pointOk(pa, 0.4) || !pointOk(pb, 0.4) || !pointOk(pc, 0.4)) return null;
+  final v = jointAngle(pa!, pb!, pc!);
+  return v == null ? null : Measurement(v, math.min(pa.confidence, math.min(pb.confidence, pc.confidence)));
+}
+
+/// Vertical component b.y - a.y (y axis points down).
+Measurement? _segDy(Pose p, String a, String b) {
+  final pa = p[a], pb = p[b];
+  if (!pointOk(pa, 0.4) || !pointOk(pb, 0.4)) return null;
+  return Measurement(pb!.y - pa!.y, math.min(pa.confidence, pb.confidence));
+}
+
+/// Raw value captured at calibration for baseline-deviation metrics (exercise_profiles.json
+/// "baseline" type): the deviation feature reports |current - captured|, so a missing
+/// reference or landmarks yields no measurement instead of a fake zero.
+final Map<String, Measurement? Function(Pose, Side)> referenceCapture = {
+  'torsoDeviation': (p, s) => _segOrient(p, _l(s, 'Hip'), _l(s, 'Shoulder')),
+  'upperArmDeviation': (p, s) => _segOrient(p, _l(s, 'Shoulder'), _l(s, 'Elbow')),
+  'forearmDeviation': (p, s) => _segOrient(p, _l(s, 'Elbow'), _l(s, 'Wrist')),
+  'elbowAngleDeviation': (p, s) => _segJoint(p, _l(s, 'Shoulder'), _l(s, 'Elbow'), _l(s, 'Wrist')),
+  'kneeAngleDeviation': (p, s) => _segJoint(p, _l(s, 'Hip'), _l(s, 'Knee'), _l(s, 'Ankle')),
+  'hipAngleDeviation': (p, s) => _segJoint(p, _l(s, 'Shoulder'), _l(s, 'Hip'), _l(s, 'Knee')),
+  'shoulderRiseRatio': (p, s) => _segDy(p, _l(s, 'Shoulder'), _l(s, 'Hip')),
+  'heelRiseRatio': (p, s) => _segDy(p, _l(s, 'Heel'), _l(s, 'FootIndex')),
+  'normalizedJointDisplacementX': (p, s) {
+    final w = p[_l(s, 'Wrist')];
+    return pointOk(w, 0.4) ? Measurement(w!.x, w.confidence) : null;
+  },
+  'normalizedJointDisplacementY': (p, s) {
+    final w = p[_l(s, 'Wrist')];
+    return pointOk(w, 0.4) ? Measurement(w!.y, w.confidence) : null;
+  },
+};
+
+FeatureSpec _devFromStart(String name, String desc, {String? denom}) =>
+    FeatureSpec('joint', denom == null ? 'deg' : 'ratio', desc, (ctx) {
+      final ref = ctx.reference?[name];
+      final cur = referenceCapture[name]?.call(ctx.pose, ctx.nearSide);
+      if (ref == null || cur == null) return null;
+      var v = cur.value - ref;
+      if (denom == null) {
+        v = v.abs();
+      } else {
+        final b = ctx.baseline;
+        final d = denom == 'shin' ? b?.shin : b?.torso;
+        if (d == null || d < _minSeg) return null;
+        v = v / d;
+      }
+      return Measurement(v, cur.confidence * 0.8);
+    });
+
 final Map<String, FeatureSpec> features = {
   ..._sidedAngles,
   'minElbowAngle': _minOfSides('ElbowAngle'),
@@ -174,6 +238,57 @@ final Map<String, FeatureSpec> features = {
   'elbowAngleDiff': _sideDiff('ElbowAngle'),
   'kneeAngleDiff': _sideDiff('KneeAngle'),
   'hipAngleDiff': _sideDiff('HipAngle'),
+  'shoulderAngleDiff': _sideDiff('ShoulderAngle'),
+  'torsoDeviation': _devFromStart('torsoDeviation', 'Zmiana orientacji tułowia względem pozycji startowej'),
+  'upperArmDeviation': _devFromStart('upperArmDeviation', 'Zmiana orientacji ramienia względem startu'),
+  'forearmDeviation': _devFromStart('forearmDeviation', 'Zmiana orientacji przedramienia względem startu'),
+  'elbowAngleDeviation': _devFromStart('elbowAngleDeviation', 'Zmiana kąta łokcia względem startu'),
+  'kneeAngleDeviation': _devFromStart('kneeAngleDeviation', 'Zmiana kąta kolana względem startu'),
+  'hipAngleDeviation': _devFromStart('hipAngleDeviation', 'Zmiana kąta biodra względem startu'),
+  'shoulderRiseRatio': _devFromStart('shoulderRiseRatio', 'Wzrost barków względem startu / tułów', denom: 'torso'),
+  'heelRiseRatio': _devFromStart('heelRiseRatio', 'Wzrost pięty względem startu / goleń', denom: 'shin'),
+  'normalizedJointDisplacement': FeatureSpec('alignment', 'body', 'Przemieszczenie nadgarstka / tułów', (ctx) {
+    final rx = ctx.reference?['normalizedJointDisplacementX'];
+    final ry = ctx.reference?['normalizedJointDisplacementY'];
+    final b = ctx.baseline;
+    final w = ctx.pose[_l(ctx.nearSide, 'Wrist')];
+    if (rx == null || ry == null || b == null || b.torso < _minSeg || !pointOk(w, ctx.minConfidence)) return null;
+    final d = math.sqrt(math.pow(w!.x - rx, 2) + math.pow(w.y - ry, 2));
+    return Measurement(d / b.torso, w.confidence * 0.8);
+  }),
+  'bodyLineDeviation': FeatureSpec('joint', 'ratio', 'Odchylenie biodra od linii bark–kostka / długość', (ctx) {
+    final p = _pts(ctx, [_l(ctx.nearSide, 'Shoulder'), _l(ctx.nearSide, 'Hip'), _l(ctx.nearSide, 'Ankle')]);
+    if (p == null) return null;
+    final len = distance(p[0], p[2]);
+    if (len < _minSeg) return null;
+    final cross = (p[2].x - p[0].x) * (p[1].y - p[0].y) - (p[2].y - p[0].y) * (p[1].x - p[0].x);
+    return Measurement(cross.abs() / len / len, _conf(p));
+  }),
+  'supportOffsetRatio': FeatureSpec('alignment', 'ratio', 'Przesunięcie bark–łokieć w poziomie / tułów', (ctx) {
+    final p = _pts(ctx, [_l(ctx.nearSide, 'Shoulder'), _l(ctx.nearSide, 'Elbow')]);
+    final b = ctx.baseline;
+    if (p == null || b == null || b.torso < _minSeg) return null;
+    return Measurement((p[0].x - p[1].x).abs() / b.torso, _conf(p));
+  }),
+  'shoulderHeightDifferenceRatio':
+      FeatureSpec('alignment', 'ratio', 'Różnica wysokości barków / tułów', (ctx) {
+    final p = _pts(ctx, ['leftShoulder', 'rightShoulder']);
+    final b = ctx.baseline;
+    if (p == null || b == null || b.torso < _minSeg) return null;
+    return Measurement((p[0].y - p[1].y).abs() / b.torso, _conf(p));
+  }),
+  'wristSpanRatio': FeatureSpec('alignment', 'ratio', 'Rozstaw nadgarstków / szerokość barków', (ctx) {
+    final p = _pts(ctx, ['leftWrist', 'rightWrist']);
+    final b = ctx.baseline;
+    if (p == null || b == null || b.shoulderWidth < _minSeg) return null;
+    return Measurement(distance(p[0], p[1]) / b.shoulderWidth, _conf(p));
+  }),
+  'elbowSpanRatio': FeatureSpec('alignment', 'ratio', 'Rozstaw łokci / szerokość barków', (ctx) {
+    final p = _pts(ctx, ['leftElbow', 'rightElbow']);
+    final b = ctx.baseline;
+    if (p == null || b == null || b.shoulderWidth < _minSeg) return null;
+    return Measurement(distance(p[0], p[1]) / b.shoulderWidth, _conf(p));
+  }),
   'trunkInclination': FeatureSpec('joint', 'deg', 'Pochylenie tułowia od pionu', (ctx) {
     final c = _centers(ctx);
     if (c.hip == null || c.shoulder == null) return null;
@@ -356,9 +471,10 @@ class FeatureExtractor {
 
   void reset() => _kin.reset();
 
-  BiomechanicalFrame extract(NormalizedFrame frame, CameraView view, Side nearSide, BodyBaseline? baseline) {
+  BiomechanicalFrame extract(NormalizedFrame frame, CameraView view, Side nearSide, BodyBaseline? baseline,
+      [Map<String, double>? reference]) {
     final pose = frame.points;
-    final ctx = FeatureContext(pose, nearSide, view, baseline, _facing(frame, nearSide), minConfidence);
+    final ctx = FeatureContext(pose, nearSide, view, baseline, _facing(frame, nearSide), minConfidence, reference);
     final joint = <String, Measurement>{}, align = <String, Measurement>{}, feats = <String, Measurement>{};
     for (final name in base) {
       final spec = features[name]!;

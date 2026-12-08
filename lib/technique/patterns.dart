@@ -2,16 +2,77 @@ import 'package:trainer_engine/trainer_engine.dart';
 
 import '../data/models.dart';
 
+/// How deep the camera analysis goes for an exercise.
+enum TechniqueSupport {
+  /// Dedicated, verified technique rules (handwritten definitions).
+  full,
+
+  /// Dedicated rules imported from exercise_profiles.json — thresholds not yet
+  /// validated, so no numeric technique score is shown.
+  experimental,
+
+  /// Generic rep counting from the movement pattern.
+  repCounting,
+
+  /// Skeleton + metrics only (holds without a gate, cardio, manual exercises).
+  trackingOnly,
+}
+
+/// Imported (experimental) profiles enabled for users. More can be flipped on
+/// here once validated — unlisted imported defs stay in the registry but the
+/// app falls back to the pattern definition.
+const _enabledImported = <String>{
+  'barbell-curl',
+  'push-up',
+  'bench-press',
+  'overhead-press',
+  'pull-up',
+  'lateral-raise',
+  'hip-thrust',
+  'barbell-row',
+  'plank',
+  'triceps-pushdown',
+};
+
+/// Dedicated engine definition for the exercise, or null when the app should
+/// fall back to the movement-pattern definition.
+ExerciseDefinition? dedicatedDefinitionFor(Exercise ex) {
+  final byEngine = ex.engineId != null ? exercises[ex.engineId] : null;
+  if (byEngine != null) return byEngine;
+  if (_enabledImported.contains(ex.id)) return exercises[ex.id];
+  return null;
+}
+
 /// Engine definition used by the camera check: the dedicated one (with technique rules) when the engine has it,
 /// otherwise a movement-pattern definition that calibrates, tracks the skeleton and counts reps.
 /// The definition focuses on the muscle groups marked for the exercise ([Exercise.muscles] / [Exercise.category]).
-ExerciseDefinition techniqueDefinitionFor(Exercise ex) =>
-    (ex.engineId != null ? exercises[ex.engineId] : null) ?? patternDefinition(ex);
+ExerciseDefinition techniqueDefinitionFor(Exercise ex) => dedicatedDefinitionFor(ex) ?? patternDefinition(ex);
 
-bool hasFullAnalysis(Exercise ex) => ex.engineId != null && exercises.containsKey(ex.engineId);
+TechniqueSupport techniqueSupportFor(Exercise ex) {
+  final d = dedicatedDefinitionFor(ex);
+  if (d != null) {
+    if (d.trackingMode == 'tracking' || d.trackingMode == 'time') return TechniqueSupport.trackingOnly;
+    if (d.evaluationRules.isEmpty && d.trackingMode == 'reps') return TechniqueSupport.repCounting;
+    return d.experimental ? TechniqueSupport.experimental : TechniqueSupport.full;
+  }
+  if (ex.pattern == TechniquePattern.hold || ex.pattern == TechniquePattern.tracking) {
+    return TechniqueSupport.trackingOnly;
+  }
+  return TechniqueSupport.repCounting;
+}
 
-bool countsReps(Exercise ex) =>
-    hasFullAnalysis(ex) || (ex.pattern != TechniquePattern.hold && ex.pattern != TechniquePattern.tracking);
+/// Verified, dedicated analysis (score + technique rules).
+bool hasFullAnalysis(Exercise ex) => techniqueSupportFor(ex) == TechniqueSupport.full;
+
+/// Any dedicated definition the camera can run (full or experimental).
+bool hasDedicatedAnalysis(Exercise ex) =>
+    techniqueSupportFor(ex) == TechniqueSupport.full || techniqueSupportFor(ex) == TechniqueSupport.experimental;
+
+bool countsReps(Exercise ex) {
+  final d = dedicatedDefinitionFor(ex);
+  if (d != null) return d.trackingMode == 'reps';
+  return ex.pattern != TechniquePattern.hold && ex.pattern != TechniquePattern.tracking;
+}
 
 const _legs = ['leftShoulder', 'rightShoulder', 'leftHip', 'rightHip', 'leftKnee', 'rightKnee', 'leftAnkle', 'rightAnkle'];
 const _arms = ['leftElbow', 'rightElbow', 'leftWrist', 'rightWrist'];
@@ -329,5 +390,10 @@ ExerciseDefinition patternDefinition(Exercise ex) {
     recognition: const [],
     comparisonFeatures: metrics,
     keyCheckpoints: const [],
+    trackingMode: switch (pattern) {
+      TechniquePattern.hold => 'hold',
+      TechniquePattern.tracking => 'tracking',
+      _ => 'reps',
+    },
   );
 }

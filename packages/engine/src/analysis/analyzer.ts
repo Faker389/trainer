@@ -1,4 +1,4 @@
-import type { Side } from "../core/landmarks";
+import { expandLandmarkNames, type Side } from "../core/landmarks";
 import { MESSAGES } from "../core/messages";
 import type {
   AggregatedError,
@@ -32,6 +32,7 @@ import { resolveOverrides, type PersonalProfile } from "../personalization/profi
 import { RuleBasedRecognizer } from "../recognition/recognizer";
 import { compareToReference, SERIES_POINTS, type ReferenceModel } from "../reference/model";
 import { RepetitionDetector, type RepCycle } from "../reps/detector";
+import { HoldMonitor, type HoldState } from "../reps/hold";
 import { scoreRepetition } from "../scoring/score";
 
 export interface AnalyzerConfig {
@@ -87,6 +88,11 @@ export interface LiveState {
   visualCues: FeedbackItem[];
   /** Provisional errors of the repetition in progress. */
   currentErrors: TechniqueError[];
+  /** Isometric holds (trackingMode 'hold'): active flag, current/total time, count. */
+  holdActive: boolean;
+  holdMs: number;
+  totalHoldMs: number;
+  holdCount: number;
   stopSetRecommended: boolean;
   engineMs: number;
 }
@@ -121,6 +127,11 @@ export class ExerciseAnalyzer {
   private comparisons: ReferenceComparison[] = [];
   private provisional = new Map<string, TechniqueError>();
   private offered = new Set<string>();
+  private readonly hold = new HoldMonitor();
+  private lastHold: HoldState | null = null;
+  private finalHold: HoldState | null = null;
+  /** Live-rule errors raised while a hold was in progress (hold mode has no reps). */
+  private holdErrors: TechniqueError[] = [];
   private liveSince = new Map<string, number>();
   private lastPhase: string | null = null;
   private lastStatus: AnalyzerStatus = "no-person";
@@ -212,6 +223,8 @@ export class ExerciseAnalyzer {
       status = Object.keys(filtered).length === 0 ? "no-person" : this.wasReady ? "paused" : "calibrating";
       const update = this.detector.update(ts, null);
       inRep = update.inRep;
+      // Tracking lost: pause/finalize any open hold.
+      this.lastHold = this.hold.update(ts, false);
       const top = cal.guidance[0];
       if (top && top !== this.lastGuidance) {
         this.feedback.offerSystem("setup", top, ts, { voice: top, key: `setup:${top}` });
@@ -227,11 +240,35 @@ export class ExerciseAnalyzer {
         this.feedback.offerSystem("info", MESSAGES.calibration.ready, ts, { voice: "Gotowe", priority: 5, key: "ready" });
       }
       this.lastGuidance = null;
-      const bf = this.extractor.extract(nframe, view.view, nearSide, cal.baseline);
+      const bf = this.extractor.extract(nframe, view.view, nearSide, cal.baseline, cal.referenceValues);
       this.frames.push(bf);
       const cutoff = ts - this.bufferMs;
       while (this.frames.length && this.frames[0]!.timestamp < cutoff) this.frames.shift();
 
+      const def0 = this.exercise;
+      if (def0.trackingMode === "hold") {
+        // Isometric exercise: the posture gate doubles as the in-position check;
+        // without a gate the hold runs whenever the exercise is tracked.
+        let inPos = true;
+        const gate = def0.postureGate;
+        if (gate && (view.view === "side" || view.view === "front-side")) {
+          const gf = bf.features[gate.feature];
+          if (gf && ((gate.min !== undefined && gf.value < gate.min) || (gate.max !== undefined && gf.value > gate.max))) inPos = false;
+        }
+        const wasActive = this.lastHold?.active ?? false;
+        const hs = (this.lastHold = this.hold.update(ts, inPos));
+        phase = hs.active ? "HOLD" : null;
+        if (wasActive && !hs.active) {
+          // Hold ended: the next hold may raise the same live rules again.
+          this.provisional.clear();
+          for (const k of [...this.offered]) if (k.startsWith(`${def0.id}-`)) this.offered.delete(k);
+        }
+        this.checkLive(bf, phase, ts, view.view, view.confidence);
+      } else if (def0.trackingMode === "tracking" || def0.trackingMode === "time") {
+        phase = null;
+        inRep = false;
+        this.checkLive(bf, null, ts, view.view, view.confidence);
+      } else {
       let signal = bf.features[signalForView(this.exercise.repetition.signal, view.view)] ?? null;
       const gate = this.exercise.postureGate;
       // The gate feature (trunk inclination) is only reliable in side-ish views: in a
@@ -256,6 +293,7 @@ export class ExerciseAnalyzer {
         this.feedback.offerSystem("rep", `${update.repCount}`, ts, { voice: `${update.repCount}`, key: `rep:${update.repCount}` });
       }
       if (update.finished) newRep = this.finishRepetition(update.finished, view.view, view.confidence);
+      }
     }
     this.lastPhase = phase;
     this.lastStatus = status;
@@ -286,6 +324,10 @@ export class ExerciseAnalyzer {
       feedback: fb.emit,
       visualCues: fb.visual,
       currentErrors: [...this.provisional.values()],
+      holdActive: this.lastHold?.active ?? false,
+      holdMs: this.lastHold?.currentMs ?? 0,
+      totalHoldMs: this.lastHold?.totalMs ?? 0,
+      holdCount: this.lastHold?.count ?? 0,
       stopSetRecommended: this.stopSet,
       engineMs,
     };
@@ -301,6 +343,7 @@ export class ExerciseAnalyzer {
   endSet(): TechniqueAnalysis {
     const open = this.detector.flush(this.lastTs);
     if (open) this.finishRepetition(open, this.dominantView(), 0.8);
+    this.finalHold = this.hold.flush(this.lastTs);
     return this.buildReport();
   }
 
@@ -369,7 +412,10 @@ export class ExerciseAnalyzer {
       if (this.overrides.disabled.has(rule.type) && !rule.safetyCritical) continue;
       const f = bf.features[c.feature];
       const thr = this.overrides.thresholds[rule.type] ?? c.threshold;
-      const confidence = f ? f.confidence * rule.reliability * (0.6 + 0.4 * viewConfidence) : 0;
+      // 'unknown' view means the classifier is undecided, not that the view is
+      // wrong — treat it as neutral instead of zeroing rule confidence.
+      const vc = view === "unknown" ? 0.5 : viewConfidence;
+      const confidence = f ? f.confidence * rule.reliability * (0.6 + 0.4 * vc) : 0;
       const deviation = f ? (c.compare === ">" ? f.value - thr : thr - f.value) : 0;
       const bad = !!f && phase !== null && chk.phases.includes(phase) && confidence >= rule.minConfidence && deviation > 0;
       if (!bad) {
@@ -399,8 +445,10 @@ export class ExerciseAnalyzer {
         category: rule.category,
         measured: { value: round(f!.value, 3), threshold: thr, unit: FEATURES[c.feature]?.unit ?? "" },
         repIndex,
+        affectedJoints: expandLandmarkNames(rule.joints),
       };
       this.provisional.set(err.type, err);
+      if (def.trackingMode === "hold") this.holdErrors.push(err);
       this.feedback.offerError(err, rule.importance, ts, true);
     }
   }
@@ -476,7 +524,7 @@ export class ExerciseAnalyzer {
       phases: cycle.phases.map((p) => ({ ...p, startTimestamp: Math.round(p.startTimestamp), endTimestamp: Math.round(p.endTimestamp) })),
       biomechanicalMetrics: metrics,
       detectedErrors: errors,
-      techniqueScore: breakdown.score,
+      techniqueScore: def.experimental ? null : breakdown.score,
       analysisConfidence: breakdown.analysisConfidence,
       breakdown,
       incomplete: !cycle.complete,
@@ -555,27 +603,27 @@ export class ExerciseAnalyzer {
     const scores = scored.map((r) => r.techniqueScore!);
 
     const agg = new Map<string, AggregatedError>();
-    for (const r of reps) {
-      for (const e of r.detectedErrors) {
-        const rule = def.evaluationRules.find((x) => x.type === e.type);
-        const a = agg.get(e.type) ?? {
-          type: e.type,
-          label: rule?.label ?? "Niepełny zakres ruchu",
-          category: e.category,
-          count: 0,
-          repIndices: [],
-          maxSeverity: e.severity,
-          meanConfidence: 0,
-          correction: e.correctiveFeedback,
-          description: e.description,
-        };
-        a.meanConfidence = (a.meanConfidence * a.count + e.confidence) / (a.count + 1);
-        a.count++;
-        a.repIndices.push(r.index);
-        if (SEVERITY_RANK[e.severity] > SEVERITY_RANK[a.maxSeverity]) a.maxSeverity = e.severity;
-        agg.set(e.type, a);
-      }
-    }
+    const addErr = (e: TechniqueError, repIndex?: number) => {
+      const rule = def.evaluationRules.find((x) => x.type === e.type);
+      const a = agg.get(e.type) ?? {
+        type: e.type,
+        label: rule?.label ?? "Niepełny zakres ruchu",
+        category: e.category,
+        count: 0,
+        repIndices: [],
+        maxSeverity: e.severity,
+        meanConfidence: 0,
+        correction: e.correctiveFeedback,
+        description: e.description,
+      };
+      a.meanConfidence = (a.meanConfidence * a.count + e.confidence) / (a.count + 1);
+      a.count++;
+      if (repIndex !== undefined) a.repIndices.push(repIndex);
+      if (SEVERITY_RANK[e.severity] > SEVERITY_RANK[a.maxSeverity]) a.maxSeverity = e.severity;
+      agg.set(e.type, a);
+    };
+    for (const r of reps) for (const e of r.detectedErrors) addErr(e, r.index);
+    for (const e of this.holdErrors) addErr(e);
     const detectedErrors = [...agg.values()]
       .map((a) => ({ ...a, meanConfidence: round(a.meanConfidence, 2) }))
       .sort((a, b) => SEVERITY_RANK[b.maxSeverity] * b.count * b.meanConfidence - SEVERITY_RANK[a.maxSeverity] * a.count * a.meanConfidence);
@@ -607,7 +655,10 @@ export class ExerciseAnalyzer {
     if (unmeasured.size) {
       recommendations.push(MESSAGES.feedback.unmeasurable([...unmeasured.keys()].slice(0, 4).join(", ").toLowerCase()));
     }
-    if (reps.length === 0) recommendations.push("Nie wykryto żadnego powtórzenia. Sprawdź ustawienie kamery i wykonaj pełny ruch.");
+    if (reps.length === 0 && def.trackingMode === "reps")
+      recommendations.push("Nie wykryto żadnego powtórzenia. Sprawdź ustawienie kamery i wykonaj pełny ruch.");
+    if (reps.length === 0 && def.trackingMode === "hold" && !this.finalHold?.count)
+      recommendations.push("Nie wykryto utrzymania pozycji. Sprawdź ustawienie kamery i zajmij właściwą postać.");
 
     const viewTotal = [...this.viewVotes.values()].reduce((a, b) => a + b, 0);
     const dominant = this.dominantView();
@@ -634,17 +685,22 @@ export class ExerciseAnalyzer {
 
     const safetyNotes: string[] = [MESSAGES.safety.disclaimer];
     if (this.stopSet) safetyNotes.unshift(MESSAGES.safety.stopSet);
+    if (def.experimental)
+      safetyNotes.push("Profil eksperymentalny: progi techniczne nie są zweryfikowane, a ocena punktowa nie jest prezentowana.");
     if (def.evaluationRules.some((r) => r.reliability < 0.7)) {
       safetyNotes.push("Część ocen (np. pozycja pleców, tor sztangi) opiera się na pośrednich wskaźnikach z obrazu 2D i ma ograniczoną dokładność.");
     }
 
     const confs = complete.map((r) => r.analysisConfidence);
+    const unmeasuredTotal = complete.reduce((a, r) => a + r.breakdown.unmeasured.length, 0);
+    const totalChecks = def.evaluationRules.length * Math.max(1, complete.length + this.holdErrors.length);
+    const hold = this.finalHold ?? this.lastHold;
     return {
       exerciseId: def.id,
       repetitionCount: complete.length,
       partialRepetitions: reps.length - complete.length,
       repetitions: reps,
-      averageTechniqueScore: scores.length ? Math.round(mean(scores)) : null,
+      averageTechniqueScore: def.experimental || !scores.length ? null : Math.round(mean(scores)),
       analysisConfidence: confs.length ? round(mean(confs) * Math.min(1, 0.5 + cameraQuality.usableFrameRatio), 2) : 0,
       detectedErrors,
       bestRepetition: best,
@@ -658,6 +714,15 @@ export class ExerciseAnalyzer {
       referenceComparison: this.reference ? this.comparisons : null,
       safetyNotes,
       engineVersion: ENGINE_VERSION,
+      profileVersion: def.profileVersion,
+      experimental: def.experimental,
+      trackedPositions: this.framesAnalysed,
+      measurableRatio: def.evaluationRules.length
+        ? Math.max(0, Math.min(1, round(1 - unmeasuredTotal / Math.max(1, totalChecks), 2)))
+        : 1,
+      holdMs: hold ? Math.round(hold.totalMs) : undefined,
+      holdCount: hold && hold.count ? hold.count : undefined,
+      longestHoldMs: hold && hold.longestMs ? Math.round(hold.longestMs) : undefined,
     };
   }
 }
