@@ -11,6 +11,8 @@ export interface FeatureContext {
   /** +1 when the athlete faces +x in the image, -1 when facing -x (side views). */
   facing: 1 | -1;
   minConfidence: number;
+  /** Raw values captured during stillness calibration, keyed by deviation-metric name. */
+  reference?: Record<string, number>;
 }
 
 export type FeatureGroup = "joint" | "alignment";
@@ -45,6 +47,74 @@ function angle3(ctx: FeatureContext, a: LandmarkName, b: LandmarkName, c: Landma
 }
 
 const L = (side: Side, base: string) => `${side}${base}` as LandmarkName;
+
+function segOrient(pose: FeatureContext["pose"], a: LandmarkName, b: LandmarkName): Measurement | null {
+  const pa = pose[a], pb = pose[b];
+  if (!pointOk(pa, 0.4) || !pointOk(pb, 0.4)) return null;
+  const v = inclinationFromVertical(pa!, pb!);
+  return v === null ? null : { value: v, confidence: Math.min(pa!.confidence, pb!.confidence) };
+}
+
+function segJoint(pose: FeatureContext["pose"], a: LandmarkName, b: LandmarkName, c: LandmarkName): Measurement | null {
+  const pa = pose[a], pb = pose[b], pc = pose[c];
+  if (!pointOk(pa, 0.4) || !pointOk(pb, 0.4) || !pointOk(pc, 0.4)) return null;
+  const v = jointAngle(pa!, pb!, pc!);
+  return v === null ? null : { value: v, confidence: Math.min(pa!.confidence, pb!.confidence, pc!.confidence) };
+}
+
+/** Vertical component b.y - a.y (the y axis points down). */
+function segDy(pose: FeatureContext["pose"], a: LandmarkName, b: LandmarkName): Measurement | null {
+  const pa = pose[a], pb = pose[b];
+  if (!pointOk(pa, 0.4) || !pointOk(pb, 0.4)) return null;
+  return { value: pb!.y - pa!.y, confidence: Math.min(pa!.confidence, pb!.confidence) };
+}
+
+/**
+ * Raw values captured at calibration for baseline-deviation metrics (exercise_profiles.json
+ * "baseline" type). The deviation feature reports |current - captured|; a missing reference
+ * or landmarks yields no measurement instead of a fake zero.
+ */
+export const REFERENCE_CAPTURE: Record<string, (pose: FeatureContext["pose"], side: Side) => Measurement | null> = {
+  torsoDeviation: (p, s) => segOrient(p, L(s, "Hip"), L(s, "Shoulder")),
+  upperArmDeviation: (p, s) => segOrient(p, L(s, "Shoulder"), L(s, "Elbow")),
+  forearmDeviation: (p, s) => segOrient(p, L(s, "Elbow"), L(s, "Wrist")),
+  elbowAngleDeviation: (p, s) => segJoint(p, L(s, "Shoulder"), L(s, "Elbow"), L(s, "Wrist")),
+  kneeAngleDeviation: (p, s) => segJoint(p, L(s, "Hip"), L(s, "Knee"), L(s, "Ankle")),
+  hipAngleDeviation: (p, s) => segJoint(p, L(s, "Shoulder"), L(s, "Hip"), L(s, "Knee")),
+  shoulderRiseRatio: (p, s) => segDy(p, L(s, "Shoulder"), L(s, "Hip")),
+  heelRiseRatio: (p, s) => segDy(p, L(s, "Heel"), L(s, "FootIndex")),
+  normalizedJointDisplacementX: (p, s) => {
+    const w = p[L(s, "Wrist")];
+    return pointOk(w, 0.4) ? { value: w!.x, confidence: w!.confidence } : null;
+  },
+  normalizedJointDisplacementY: (p, s) => {
+    const w = p[L(s, "Wrist")];
+    return pointOk(w, 0.4) ? { value: w!.y, confidence: w!.confidence } : null;
+  },
+};
+
+function devFromStart(name: string, desc: string, denom?: "torso" | "shin"): FeatureSpec {
+  return {
+    group: "joint",
+    unit: denom ? "ratio" : "deg",
+    description: desc,
+    compute: (ctx) => {
+      const ref = ctx.reference?.[name];
+      const cur = REFERENCE_CAPTURE[name]?.(ctx.pose, ctx.nearSide);
+      if (ref === undefined || !cur) return null;
+      let v = cur.value - ref;
+      if (!denom) {
+        v = Math.abs(v);
+      } else {
+        const b = ctx.baseline;
+        const d = denom === "shin" ? b?.shin : b?.torso;
+        if (!d || d < MIN_SEG) return null;
+        v = v / d;
+      }
+      return { value: v, confidence: cur.confidence * 0.8 };
+    },
+  };
+}
 
 function centers(ctx: FeatureContext) {
   const near = ctx.nearSide;
@@ -174,6 +244,86 @@ export const FEATURES: Record<string, FeatureSpec> = {
   elbowAngleDiff: sideDiff("ElbowAngle"),
   kneeAngleDiff: sideDiff("KneeAngle"),
   hipAngleDiff: sideDiff("HipAngle"),
+  shoulderAngleDiff: sideDiff("ShoulderAngle"),
+  torsoDeviation: devFromStart("torsoDeviation", "Zmiana orientacji tułowia względem pozycji startowej"),
+  upperArmDeviation: devFromStart("upperArmDeviation", "Zmiana orientacji ramienia względem startu"),
+  forearmDeviation: devFromStart("forearmDeviation", "Zmiana orientacji przedramienia względem startu"),
+  elbowAngleDeviation: devFromStart("elbowAngleDeviation", "Zmiana kąta łokcia względem startu"),
+  kneeAngleDeviation: devFromStart("kneeAngleDeviation", "Zmiana kąta kolana względem startu"),
+  hipAngleDeviation: devFromStart("hipAngleDeviation", "Zmiana kąta biodra względem startu"),
+  shoulderRiseRatio: devFromStart("shoulderRiseRatio", "Wzrost barków względem startu / tułów", "torso"),
+  heelRiseRatio: devFromStart("heelRiseRatio", "Wzrost pięty względem startu / goleń", "shin"),
+  normalizedJointDisplacement: {
+    group: "alignment",
+    unit: "body",
+    description: "Przemieszczenie nadgarstka względem startu / tułów",
+    compute: (ctx) => {
+      const rx = ctx.reference?.["normalizedJointDisplacementX"];
+      const ry = ctx.reference?.["normalizedJointDisplacementY"];
+      const b = ctx.baseline;
+      const w = ctx.pose[L(ctx.nearSide, "Wrist")];
+      if (rx === undefined || ry === undefined || !b || b.torso < MIN_SEG || !pointOk(w, ctx.minConfidence)) return null;
+      const d = Math.hypot(w.x - rx, w.y - ry);
+      return { value: d / b.torso, confidence: w.confidence * 0.8 };
+    },
+  },
+  bodyLineDeviation: {
+    group: "joint",
+    unit: "ratio",
+    description: "Odchylenie biodra od linii bark–kostka / długość",
+    compute: (ctx) => {
+      const p = pts(ctx, [L(ctx.nearSide, "Shoulder"), L(ctx.nearSide, "Hip"), L(ctx.nearSide, "Ankle")]);
+      if (!p) return null;
+      const len = distance(p[0]!, p[2]!);
+      if (len < MIN_SEG) return null;
+      const cross = (p[2]!.x - p[0]!.x) * (p[1]!.y - p[0]!.y) - (p[2]!.y - p[0]!.y) * (p[1]!.x - p[0]!.x);
+      return { value: Math.abs(cross) / len / len, confidence: conf(p) };
+    },
+  },
+  supportOffsetRatio: {
+    group: "alignment",
+    unit: "ratio",
+    description: "Przesunięcie bark–łokieć w poziomie / tułów",
+    compute: (ctx) => {
+      const p = pts(ctx, [L(ctx.nearSide, "Shoulder"), L(ctx.nearSide, "Elbow")]);
+      const b = ctx.baseline;
+      if (!p || !b || b.torso < MIN_SEG) return null;
+      return { value: Math.abs(p[0]!.x - p[1]!.x) / b.torso, confidence: conf(p) };
+    },
+  },
+  shoulderHeightDifferenceRatio: {
+    group: "alignment",
+    unit: "ratio",
+    description: "Różnica wysokości barków / tułów",
+    compute: (ctx) => {
+      const p = pts(ctx, ["leftShoulder", "rightShoulder"]);
+      const b = ctx.baseline;
+      if (!p || !b || b.torso < MIN_SEG) return null;
+      return { value: Math.abs(p[0]!.y - p[1]!.y) / b.torso, confidence: conf(p) };
+    },
+  },
+  wristSpanRatio: {
+    group: "alignment",
+    unit: "ratio",
+    description: "Rozstaw nadgarstków / szerokość barków",
+    compute: (ctx) => {
+      const p = pts(ctx, ["leftWrist", "rightWrist"]);
+      const b = ctx.baseline;
+      if (!p || !b || b.shoulderWidth < MIN_SEG) return null;
+      return { value: distance(p[0]!, p[1]!) / b.shoulderWidth, confidence: conf(p) };
+    },
+  },
+  elbowSpanRatio: {
+    group: "alignment",
+    unit: "ratio",
+    description: "Rozstaw łokci / szerokość barków",
+    compute: (ctx) => {
+      const p = pts(ctx, ["leftElbow", "rightElbow"]);
+      const b = ctx.baseline;
+      if (!p || !b || b.shoulderWidth < MIN_SEG) return null;
+      return { value: distance(p[0]!, p[1]!) / b.shoulderWidth, confidence: conf(p) };
+    },
+  },
   trunkInclination: {
     group: "joint",
     unit: "deg",

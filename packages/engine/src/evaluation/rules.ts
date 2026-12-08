@@ -8,6 +8,7 @@ import type {
   Severity,
   TechniqueError,
 } from "../core/types";
+import { expandLandmarkNames } from "../core/landmarks";
 import { computeStat, samplesFor, selectSpan, type Sample } from "./series";
 
 export interface RuleOverrides {
@@ -116,6 +117,7 @@ export function evaluateRule(rule: ErrorDefinition, ctx: RepContext): RuleOutcom
         category: rule.category,
         measured: { value: round(value, 3), threshold: thr, unit },
         repIndex: ctx.repIndex,
+        affectedJoints: expandLandmarkNames(rule.joints),
       },
     };
   };

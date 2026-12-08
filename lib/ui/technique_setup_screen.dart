@@ -59,7 +59,9 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
   Widget build(BuildContext context) {
     final ex = widget.exercise;
     final def = techniqueDefinitionFor(ex);
-    final full = hasFullAnalysis(ex);
+    final support = techniqueSupportFor(ex);
+    final full = support == TechniqueSupport.full;
+    final experimental = support == TechniqueSupport.experimental;
     final cameras = _cameras;
     return Scaffold(
       appBar: AppBar(title: const Text('Sprawdź technikę')),
@@ -76,13 +78,19 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
             child: ListTile(
               leading: Icon(full ? Icons.verified : Icons.accessibility_new,
                   color: full ? Theme.of(context).colorScheme.primary : Colors.amber),
-              title: Text(full ? 'Pełna analiza techniki' : 'Śledzenie sylwetki i liczenie powtórzeń'),
+              title: Text(full
+                  ? 'Pełna analiza techniki'
+                  : experimental
+                      ? 'Analiza techniki (wersja eksperymentalna)'
+                      : 'Śledzenie sylwetki i liczenie powtórzeń'),
               subtitle: Text(full
                   ? 'Liczenie powtórzeń, wykrywanie błędów, podpowiedzi głosowe i ocena serii.'
-                  : countsReps(ex)
-                      ? 'Szkielet na żywo, fazy ruchu i liczenie powtórzeń (${ex.pattern.label.toLowerCase()}). '
-                          'Szczegółowe reguły techniki dla tego ćwiczenia pojawią się później.'
-                      : 'Szkielet na żywo i kąty stawów. Liczenie powtórzeń nie dotyczy tego ćwiczenia.'),
+                  : experimental
+                      ? 'Liczenie powtórzeń i wykrywanie błędów. Progi jeszcze niezweryfikowane — bez oceny punktowej.'
+                      : countsReps(ex)
+                          ? 'Szkielet na żywo, fazy ruchu i liczenie powtórzeń (${ex.pattern.label.toLowerCase()}). '
+                              'Szczegółowe reguły techniki dla tego ćwiczenia pojawią się później.'
+                          : 'Szkielet na żywo i kąty stawów. Liczenie powtórzeń nie dotyczy tego ćwiczenia.'),
             ),
           ),
           if (_cameraError != null) ...[

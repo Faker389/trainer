@@ -33,6 +33,28 @@ Side otherSide(Side s) => s == Side.left ? Side.right : Side.left;
 /// e.g. sided(Side.left, 'Knee') == 'leftKnee'
 String sided(Side side, String base) => '${side.name}$base';
 
+const _sidedBases = {
+  'eye', 'ear', 'shoulder', 'elbow', 'wrist', 'index', 'hip', 'knee', 'ankle', 'heel', 'footIndex',
+};
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// Expands profile rule names into canonical landmark names: sided bases
+/// ("shoulder") become [leftShoulder, rightShoulder]; canonical names pass
+/// through; unknown names are dropped.
+List<String> expandLandmarkNames(List<String>? names) {
+  final out = <String>[];
+  for (final n in names ?? const <String>[]) {
+    if (landmarkNames.contains(n)) {
+      out.add(n);
+    } else if (_sidedBases.contains(n)) {
+      out.add('left${_cap(n)}');
+      out.add('right${_cap(n)}');
+    }
+  }
+  return out;
+}
+
 /// Pairs swapped when an image is mirrored.
 const mirrorPairs = <(String, String)>[
   ('leftEye', 'rightEye'),

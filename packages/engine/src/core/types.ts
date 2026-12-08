@@ -296,6 +296,8 @@ export interface ErrorDefinition {
   adjustable?: { min: number; max: number };
   /** Label shown to trainers when tuning. */
   label: string;
+  /** Joints to highlight on the skeleton overlay when this error fires (unsided names allowed). */
+  joints?: string[];
 }
 
 export interface RecognitionPredicate {
@@ -347,6 +349,12 @@ export interface ExerciseDefinition {
   /** Instant in-movement checks surfaced while the repetition is still running. */
   liveChecks?: LiveCheck[];
   keyCheckpoints: string[];
+  /** Analysis mode: rep counting, timed position hold, time-based or plain tracking. */
+  trackingMode?: "reps" | "hold" | "time" | "tracking";
+  /** Imported profiles start as experimental: no numeric technique score is shown. */
+  experimental?: boolean;
+  /** Version tag of the technique profile, shown in the report. */
+  profileVersion?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -370,6 +378,8 @@ export interface TechniqueError {
   /** Measured value and the threshold it was compared to. */
   measured?: { value: number; threshold: number; unit: string };
   repIndex?: number;
+  /** Skeleton landmarks responsible for the visualisation of this error. */
+  affectedJoints?: string[];
 }
 
 export interface PhaseSpan {
@@ -473,7 +483,19 @@ export interface ReferenceComparison {
 
 export interface TechniqueAnalysis {
   exerciseId: string;
+  /** Version tag of the technique profile used for this analysis. */
+  profileVersion?: string;
+  /** The profile was experimental: scores are not shown as validated numbers. */
+  experimental?: boolean;
   repetitionCount: number;
+  /** Hold-mode sets: total time in position, number of holds, longest hold (ms). */
+  holdMs?: number;
+  holdCount?: number;
+  longestHoldMs?: number;
+  /** 0..1 share of rules that could be evaluated (measured, not skipped). */
+  measurableRatio?: number;
+  /** Pose frames actually analysed (tracked positions) during the set. */
+  trackedPositions?: number;
   partialRepetitions: number;
   repetitions: ExerciseRepetition[];
   averageTechniqueScore: number | null;

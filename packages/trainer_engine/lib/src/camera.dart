@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'body.dart';
+import 'features.dart';
 import 'geometry.dart';
 import 'landmarks.dart';
 import 'messages.dart';
@@ -253,6 +254,9 @@ class CalibrationState {
 
   /// 'standing' | 'motion' | 'stored' | null
   final String? baselineSource;
+
+  /// Median values captured in the stillness window for baseline-deviation metrics.
+  final Map<String, double> referenceValues;
   const CalibrationState({
     required this.status,
     required this.guidance,
@@ -262,6 +266,7 @@ class CalibrationState {
     required this.view,
     required this.analysisAllowed,
     required this.baselineSource,
+    this.referenceValues = const {},
   });
 }
 
@@ -305,6 +310,8 @@ class CalibrationMonitor {
   double? _motionSince;
   var _motionSamples = <Segments>[];
   String? _source;
+  final _refSamples = <String, List<double>>{};
+  Map<String, double> _refValues = const {};
 
   CalibrationMonitor(this.def, [this.opts = const CalibrationOptions()]);
 
@@ -315,15 +322,30 @@ class CalibrationMonitor {
     _baseline = null;
     _samples = [];
     _stillSince = null;
+    _anchor = null;
     _motionSince = null;
     _motionSamples = [];
     _source = null;
+    _refSamples.clear();
+    _refValues = const {};
   }
 
   void restore(BodyBaseline b) {
     _baseline = b;
     _source = 'stored';
     _status = CalibrationStatus.ready;
+  }
+
+  /// Samples the raw values backing the baseline-deviation metrics (see referenceCapture).
+  void _collectRef(NormalizedFrame frame, Side nearSide) {
+    for (final e in referenceCapture.entries) {
+      final m = e.value(frame.points, nearSide);
+      if (m != null && m.value.isFinite) (_refSamples[e.key] ??= []).add(m.value);
+    }
+  }
+
+  void _finalizeRefs() {
+    _refValues = {for (final e in _refSamples.entries) e.key: median(e.value)};
   }
 
   CalibrationState update(NormalizedFrame frame, ViewEstimate view, Side nearSide) {
@@ -401,6 +423,7 @@ class CalibrationMonitor {
     }
     _motionSince ??= t;
     _motionSamples.add(measureSegments(frame.points, nearSide, opts.minVisibility));
+    _collectRef(frame, nearSide);
     if (def.calibrationPose == 'standing' && !_isStanding(frame, nearSide)) {
       _resetStillness();
       final motionProgress = math.min(1.0, (t - _motionSince!) / opts.motionCalibrationMs);
@@ -409,6 +432,7 @@ class CalibrationMonitor {
         if (b != null) {
           _baseline = b;
           _source = 'motion';
+          _finalizeRefs();
           _status = CalibrationStatus.ready;
           return _state([Msg.ready, ...guidance], missing, view.view, 1);
         }
@@ -425,11 +449,13 @@ class CalibrationMonitor {
       _samples = [];
     }
     _samples.add(measureSegments(frame.points, nearSide, opts.minVisibility));
+    _collectRef(frame, nearSide);
     final progress = math.min(1.0, (t - (_stillSince ?? t)) / opts.stillnessMs);
     if (progress >= 1) {
       _baseline = aggregateBaseline(_samples);
       if (_baseline != null) {
         _source = 'standing';
+        _finalizeRefs();
         _status = CalibrationStatus.ready;
         return _state([Msg.ready, ...guidance], missing, view.view, 1);
       }
@@ -458,6 +484,7 @@ class CalibrationMonitor {
         view: view,
         analysisAllowed: _status == CalibrationStatus.ready,
         baselineSource: _source,
+        referenceValues: _refValues,
       );
 }
 

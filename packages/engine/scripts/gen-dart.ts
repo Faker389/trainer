@@ -34,6 +34,7 @@ function rule(r: ErrorDefinition): string {
   if (r.recommendedAction) a.push(`recommendedAction: ${s(r.recommendedAction)}`);
   if (r.safetyCritical) a.push("safetyCritical: true");
   if (r.adjustable) a.push(`adjustable: Adjustable(${n(r.adjustable.min)}, ${n(r.adjustable.max)})`);
+  if (r.joints?.length) a.push(`joints: ${strs(r.joints)}`);
   return `    ErrorDefinition(\n      ${a.join(",\n      ")},\n    )`;
 }
 
@@ -49,9 +50,11 @@ function def(d: ExerciseDefinition, name: string): string {
   if (r.onsetFeature) rep.push(`onsetFeature: ${s(r.onsetFeature)}`);
   if (r.onsetEpsilon !== undefined) rep.push(`onsetEpsilon: ${n(r.onsetEpsilon)}`);
   const scoring = Object.entries(d.scoringConfiguration).map(([k, v]) => `${s(k)}: ${n(v as number)}`).join(", ");
-  const rec = d.recognition
-    .map((p) => `RecognitionPredicate(feature: ${s(p.feature)}, stat: ${s(p.stat)}${p.min !== undefined ? `, min: ${n(p.min)}` : ""}${p.max !== undefined ? `, max: ${n(p.max)}` : ""}, weight: ${n(p.weight)})`)
-    .join(",\n    ");
+  const rec = d.recognition.length
+    ? `\n    ${d.recognition
+        .map((p) => `RecognitionPredicate(feature: ${s(p.feature)}, stat: ${s(p.stat)}${p.min !== undefined ? `, min: ${n(p.min)}` : ""}${p.max !== undefined ? `, max: ${n(p.max)}` : ""}, weight: ${n(p.weight)})`)
+        .join(",\n    ")}\n  `
+    : "";
   return `const ${name} = ExerciseDefinition(
   id: ${s(d.id)},
   name: ${s(d.name)},
@@ -66,17 +69,32 @@ function def(d: ExerciseDefinition, name: string): string {
   movementPhases: [${d.movementPhases.map((p) => `PhaseDefinition(${s(p.id)}, PhaseKind.${p.kind}, ${s(p.label)})`).join(", ")}],
   repetition: RepetitionConfig(${rep.join(", ")}),
   scoringConfiguration: {${scoring}},
-  evaluationRules: [
-${d.evaluationRules.map(rule).join(",\n")},
-  ],
-  recognition: [
-    ${rec},
-  ],
+  evaluationRules: [${d.evaluationRules.length ? `\n${d.evaluationRules.map(rule).join(",\n")},\n  ` : ""}],
+  recognition: [${rec}],
   liveChecks: [${(d.liveChecks ?? []).map((c) => `LiveCheck(${s(c.rule)}, ${strs(c.phases)}, ${n(c.persistMs)})`).join(", ")}],
   comparisonFeatures: ${strs(d.comparisonFeatures ?? [])},
-  keyCheckpoints: ${strs(d.keyCheckpoints ?? [])},
+  keyCheckpoints: ${strs(d.keyCheckpoints ?? [])},${emitExtras(d)}
 );
 `;
+}
+
+function emitExtras(d: ExerciseDefinition): string {
+  const out: string[] = [];
+  const rbv = d.requiredLandmarksByView;
+  if (rbv && Object.keys(rbv).length) {
+    const entries = Object.entries(rbv).map(([k, v]) => `CameraView.${VIEW[k]}: ${strs(v)}`);
+    out.push(`requiredLandmarksByView: {${entries.join(", ")}}`);
+  }
+  if (d.postureGate) {
+    const g = d.postureGate;
+    out.push(
+      `postureGate: (feature: ${s(g.feature)}, min: ${g.min !== undefined ? n(g.min) : "null"}, max: ${g.max !== undefined ? n(g.max) : "null"})`,
+    );
+  }
+  if (d.trackingMode && d.trackingMode !== "reps") out.push(`trackingMode: ${s(d.trackingMode)}`);
+  if (d.experimental) out.push("experimental: true");
+  if (d.profileVersion) out.push(`profileVersion: ${s(d.profileVersion)}`);
+  return out.length ? `\n  ${out.join(",\n  ")},` : "";
 }
 
 const camel = (id: string) => id.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
