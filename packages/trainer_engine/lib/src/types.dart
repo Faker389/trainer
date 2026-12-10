@@ -17,6 +17,14 @@ class Landmark {
         visibility: (j['visibility'] as num?)?.toDouble() ?? 1,
         presence: (j['presence'] as num?)?.toDouble(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'x': x,
+        'y': y,
+        if (z != null) 'z': z,
+        'visibility': visibility,
+        if (presence != null) 'presence': presence,
+      };
 }
 
 enum CameraFacing { user, environment, unknown }
@@ -50,6 +58,16 @@ class CameraMetadata {
         brightness: (j['brightness'] as num?)?.toDouble(),
         sceneCut: j['sceneCut'] as bool? ?? false,
       );
+
+  Map<String, dynamic> toJson() => {
+        'width': width,
+        'height': height,
+        'mirrored': mirrored,
+        'facing': facing.name,
+        'rotation': rotation,
+        if (brightness != null) 'brightness': brightness,
+        if (sceneCut) 'sceneCut': sceneCut,
+      };
 }
 
 class PoseFrame {
@@ -80,6 +98,17 @@ class PoseFrame {
         source: j['source'] as String?,
         inferenceMs: (j['inferenceMs'] as num?)?.toDouble(),
       );
+
+  /// Same shape as the TS engine's validation landmark files
+  /// ({frames: [...]} — used by `npm run validate` and the Dart parity test).
+  Map<String, dynamic> toJson() => {
+        'timestamp': timestamp,
+        'landmarks': {for (final e in landmarks.entries) e.key: e.value.toJson()},
+        'modelConfidence': modelConfidence,
+        'cameraMetadata': cameraMetadata.toJson(),
+        if (source != null) 'source': source,
+        if (inferenceMs != null) 'inferenceMs': inferenceMs,
+      };
 }
 
 /// A point in aspect-corrected camera space (units = image heights).

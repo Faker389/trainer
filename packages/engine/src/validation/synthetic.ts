@@ -236,6 +236,122 @@ function render(a: Angles, o: SyntheticDeadliftOptions, rnd: () => number, noise
   return out;
 }
 
+/* ------------------------------------------------------------------ */
+/* Generic neutral figures for whole-database coverage.               */
+/* ------------------------------------------------------------------ */
+
+export type FigurePosture = "standing" | "horizontal" | "hanging" | "seated";
+export type FigureView = "side" | "front";
+
+export interface NeutralSequenceOptions {
+  view?: FigureView;
+  posture?: FigurePosture;
+  /** Sequence length, seconds (default 3 — enough for calibration + live checks). */
+  seconds?: number;
+  fps?: number;
+  noise?: number;
+  seed?: number;
+  scale?: number;
+  facing?: 1 | -1;
+  mirrored?: boolean;
+}
+
+const POSTURE_ANGLES: Record<Exclude<FigurePosture, "horizontal" | "hanging">, Angles> = {
+  standing: STAND,
+  // Thighs roughly horizontal forward, torso upright.
+  seated: { shin: 0, thigh: 82, torso: 2, torsoLen: 1 },
+};
+
+/**
+ * SYNTHETIC TEST DATA. A still figure in a given posture/view — enough to run
+ * the analyzer through calibration, view detection, live checks and endSet()
+ * for any exercise definition. NOT real-world validation data.
+ */
+export function generateNeutralSequence(opts: NeutralSequenceOptions = {}): { frames: PoseFrame[]; label: string } {
+  const fps = opts.fps ?? 30;
+  const dt = 1000 / fps;
+  const rnd = mulberry32(opts.seed ?? 1);
+  const noise = opts.noise ?? 0.002;
+  const meta: CameraMetadata = { width: 1280, height: 720, mirrored: !!opts.mirrored, facing: "environment", rotation: 0 };
+  const frames: PoseFrame[] = [];
+  let t = 0;
+  const total = Math.round((opts.seconds ?? 3) * fps);
+  for (let k = 0; k < total; k++) {
+    const lm =
+      opts.view === "front"
+        ? renderFront(opts, rnd, noise, meta)
+        : renderSidePosture(opts, rnd, noise, meta);
+    frames.push({ timestamp: Math.round(t), landmarks: lm, modelConfidence: 0.95, cameraMetadata: meta, source: "synthetic" });
+    t += dt;
+  }
+  return { frames, label: SYNTHETIC_LABEL };
+}
+
+function renderSidePosture(opts: NeutralSequenceOptions, rnd: () => number, noise: number, meta: CameraMetadata): LandmarkSet {
+  const posture = opts.posture ?? "standing";
+  const base = POSTURE_ANGLES[posture === "horizontal" || posture === "hanging" ? "standing" : posture];
+  const set = render(base, opts as SyntheticDeadliftOptions, rnd, noise, meta, 0);
+  if (posture === "horizontal") {
+    // Rotate the upright figure 90 deg about the hip -> lying horizontal,
+    // head toward +x (prone and supine look alike from a side camera).
+    const hip = set[(opts.facing ?? 1) === 1 ? "leftHip" : "rightHip"];
+    if (!hip) return set;
+    const hx = hip.x, hy = hip.y;
+    const out: LandmarkSet = {};
+    for (const [k, v] of Object.entries(set)) {
+      const dx = v.x - hx, dy = v.y - hy;
+      out[k as LandmarkName] = { ...v, x: hx - dy, y: hy + dx };
+    }
+    return out;
+  }
+  if (posture === "hanging") {
+    // Arms overhead: reflect elbow/wrist/hand landmarks vertically about the shoulder.
+    const out: LandmarkSet = { ...set };
+    for (const side of ["left", "right"] as const) {
+      const sh = set[`${side}Shoulder`];
+      if (!sh) continue;
+      for (const part of ["Elbow", "Wrist", "Index"] as const) {
+        const name = `${side}${part}` as LandmarkName;
+        const p = set[name];
+        if (p) out[name] = { ...p, y: sh.y - (p.y - sh.y) };
+      }
+    }
+    return out;
+  }
+  return set;
+}
+
+/** Symmetric front-view figure, arms at sides. x in height units like render(). */
+function renderFront(opts: NeutralSequenceOptions, rnd: () => number, noise: number, meta: CameraMetadata): LandmarkSet {
+  const s = opts.scale ?? 0.8;
+  const aspect = meta.width / meta.height;
+  const cx = aspect * 0.5;
+  const put = (out: LandmarkSet, name: LandmarkName, x: number, y: number, vis = 0.9, z = 0) => {
+    let px = (x + gauss(rnd) * noise) / aspect;
+    if (meta.mirrored) px = 1 - px;
+    out[name] = { x: px, y: y + gauss(rnd) * noise, z, visibility: vis };
+  };
+  const out: LandmarkSet = {};
+  const shY = 0.5 - 0.36 * s, hipY = 0.5 - 0.04 * s, kY = 0.5 + 0.23 * s, anY = 0.5 + 0.5 * s;
+  const shX = 0.1 * s, hipX = 0.07 * s, anX = 0.09 * s;
+  for (const [side, sg] of [["left", 1], ["right", -1]] as const) {
+    const g = sg * (opts.facing ?? 1);
+    put(out, `${side}Shoulder` as LandmarkName, cx + g * shX, shY);
+    put(out, `${side}Elbow` as LandmarkName, cx + g * (shX + 0.02 * s), (shY + hipY) / 2 + 0.04 * s);
+    put(out, `${side}Wrist` as LandmarkName, cx + g * (shX + 0.02 * s), hipY + 0.1 * s);
+    put(out, `${side}Index` as LandmarkName, cx + g * (shX + 0.02 * s), hipY + 0.13 * s);
+    put(out, `${side}Hip` as LandmarkName, cx + g * hipX, hipY);
+    put(out, `${side}Knee` as LandmarkName, cx + g * (hipX + 0.02 * s), kY);
+    put(out, `${side}Ankle` as LandmarkName, cx + g * anX, anY);
+    put(out, `${side}Heel` as LandmarkName, cx + g * anX, anY + 0.02 * s);
+    put(out, `${side}FootIndex` as LandmarkName, cx + g * (anX + 0.03 * s), anY + 0.02 * s);
+    put(out, `${side}Eye` as LandmarkName, cx + g * 0.03 * s, shY - 0.09 * s, 0.9, -0.2);
+    put(out, `${side}Ear` as LandmarkName, cx + g * 0.07 * s, shY - 0.08 * s, 0.85);
+  }
+  put(out, "nose", cx, shY - 0.07 * s, 0.92, -0.2);
+  return out;
+}
+
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 const lerpA = (a: Angles, b: Angles, p: number): Angles => ({
   shin: lerp(a.shin, b.shin, p),

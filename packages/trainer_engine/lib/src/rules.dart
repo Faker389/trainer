@@ -299,8 +299,9 @@ RuleOutcome evaluateRule(ErrorDefinition rule, RepContext ctx) {
       return finish(rel, tol, rel - tol, cond.bands, conf, span.start, span.end, 'ratio');
     case 'baseline':
       final ref = ctx.overrides.baselines[rule.type];
-      if (ref == null)
+      if (ref == null) {
         return RuleOutcome(rule, measured: false, skipped: true, reason: 'brak indywidualnego wzorca', confidence: 0);
+      }
       final s = getSamples(cond.feature!);
       if (s == null) return insufficient();
       final st = computeStat(s, cond.stat!)!;

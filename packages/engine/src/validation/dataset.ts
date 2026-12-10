@@ -98,6 +98,7 @@ export interface DatasetMetrics {
   repCountMeanAbsError: number;
   errorPrecision: number | null;
   errorRecall: number | null;
+  errorF1: number | null;
   falsePositives: number;
   falseNegatives: number;
   scoredWhenUnscorable: number;
@@ -107,14 +108,53 @@ export function aggregateMetrics(results: readonly SequenceResult[]): DatasetMet
   const tp = results.reduce((a, r) => a + r.truePositives.length, 0);
   const fp = results.reduce((a, r) => a + r.falsePositives.length, 0);
   const fn = results.reduce((a, r) => a + r.falseNegatives.length, 0);
+  const precision = tp + fp ? tp / (tp + fp) : null;
+  const recall = tp + fn ? tp / (tp + fn) : null;
   return {
     sequences: results.length,
     repCountExact: results.filter((r) => r.repCountError === 0).length,
     repCountMeanAbsError: results.length ? results.reduce((a, r) => a + Math.abs(r.repCountError), 0) / results.length : 0,
-    errorPrecision: tp + fp ? tp / (tp + fp) : null,
-    errorRecall: tp + fn ? tp / (tp + fn) : null,
+    errorPrecision: precision,
+    errorRecall: recall,
+    errorF1: precision !== null && recall !== null && precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : null,
     falsePositives: fp,
     falseNegatives: fn,
     scoredWhenUnscorable: results.filter((r) => r.scoredWhenUnscorable).length,
   };
+}
+
+export interface PerErrorMetrics {
+  type: string;
+  support: number;
+  detected: number;
+  truePositives: number;
+  falsePositives: number;
+  falseNegatives: number;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
+}
+
+/** Per-error-type breakdown — the spec's "F1 per error" KPI. Set-level matching, like compareToAnnotation. */
+export function perErrorMetrics(results: readonly SequenceResult[]): PerErrorMetrics[] {
+  const byType = new Map<string, PerErrorMetrics>();
+  const slot = (type: string) =>
+    byType.get(type) ??
+    byType
+      .set(type, { type, support: 0, detected: 0, truePositives: 0, falsePositives: 0, falseNegatives: 0, precision: null, recall: null, f1: null })
+      .get(type)!;
+  for (const r of results) {
+    for (const t of r.expectedErrors) slot(t).support++;
+    for (const t of r.detectedErrors) slot(t).detected++;
+    for (const t of r.truePositives) slot(t).truePositives++;
+    for (const t of r.falsePositives) slot(t).falsePositives++;
+    for (const t of r.falseNegatives) slot(t).falseNegatives++;
+  }
+  for (const m of byType.values()) {
+    const { truePositives: tp, falsePositives: fp, falseNegatives: fn } = m;
+    m.precision = tp + fp ? tp / (tp + fp) : null;
+    m.recall = tp + fn ? tp / (tp + fn) : null;
+    m.f1 = m.precision !== null && m.recall !== null && m.precision + m.recall > 0 ? (2 * m.precision * m.recall) / (m.precision + m.recall) : null;
+  }
+  return [...byType.values()].sort((a, b) => b.support - a.support || a.type.localeCompare(b.type));
 }

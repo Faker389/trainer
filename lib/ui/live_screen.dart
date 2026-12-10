@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart' as mlkit;
+import 'package:path_provider/path_provider.dart';
 import 'package:trainer_engine/trainer_engine.dart';
 
 import '../data/dates.dart';
@@ -65,6 +67,12 @@ class _LiveScreenState extends State<LiveScreen> {
   LiveState? _state;
   double? _brightness;
   double _lastBrightnessAt = double.negativeInfinity;
+
+  /// Frames captured for the validation dataset (exported via the debug save
+  /// button into the *.landmarks.json format consumed by `npm run validate`).
+  /// Capped at ~5 min @30fps so a forgotten session can't eat memory.
+  static const _recordCap = 9000;
+  final List<PoseFrame> _recorded = [];
 
   List<CameraDescription> get _cams => widget.cameras.isNotEmpty ? widget.cameras : [widget.camera];
   bool get _front => _camera.lensDirection == CameraLensDirection.front;
@@ -166,6 +174,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final w = (turned ? image.height : image.width).toDouble();
       final h = (turned ? image.width : image.height).toDouble();
       final frame = _toPoseFrame(poses.firstOrNull, ts, w, h, inferenceMs);
+      if (_recorded.length < _recordCap) _recorded.add(frame);
       final state = _analyzer.processFrame(frame);
       final voice = state.feedback?.voice;
       if (widget.voice && voice != null) _tts.speak(voice);
@@ -185,6 +194,9 @@ class _LiveScreenState extends State<LiveScreen> {
 
   int _rotation() {
     final sensor = _camera.sensorOrientation;
+    // iOS: matches the official google_mlkit camera example (sensor orientation
+    // only). If pose coordinates look rotated on iOS, re-verify against the
+    // device orientation + lens direction formula before changing this.
     if (Platform.isIOS) return sensor;
     final device = _orientations[_controller?.value.deviceOrientation ?? DeviceOrientation.portraitUp] ?? 0;
     return _front ? (sensor + device) % 360 : (sensor - device + 360) % 360;
@@ -220,12 +232,39 @@ class _LiveScreenState extends State<LiveScreen> {
     final out = Uint8List(w * h + 2 * cw * ch);
     final yBytes = yPlane.bytes, yStride = yPlane.bytesPerRow;
     var o = 0;
-    for (var r = 0; r < h; r++) {
-      out.setRange(o, o + w, yBytes, r * yStride);
-      o += w;
+    if (yStride == w && yBytes.length >= w * h) {
+      out.setRange(0, w * h, yBytes);
+      o = w * h;
+    } else {
+      for (var r = 0; r < h; r++) {
+        out.setRange(o, o + w, yBytes, r * yStride);
+        o += w;
+      }
     }
     final uBytes = uPlane.bytes, vBytes = vPlane.bytes;
     final uvStride = uPlane.bytesPerRow, uvPixel = uPlane.bytesPerPixel ?? 1;
+    if (uvPixel == 2) {
+      // Semi-planar layout: the V-plane buffer already holds interleaved VU
+      // samples — that IS the NV21 chroma region. It may be one byte short at
+      // the end (the last U lives in the U-plane buffer), so the tail row
+      // falls back to per-byte interleaving.
+      final row = cw * 2;
+      for (var r = 0; r < ch; r++) {
+        final i = r * uvStride;
+        if (i + row <= vBytes.length) {
+          out.setRange(o, o + row, vBytes, i);
+        } else {
+          for (var j = 0; j < row; j++) {
+            final k = i + j;
+            out[o + j] = j.isEven
+                ? (k < vBytes.length ? vBytes[k] : 0)
+                : (k - 1 < uBytes.length ? uBytes[k - 1] : 0);
+          }
+        }
+        o += row;
+      }
+      return out;
+    }
     for (var r = 0; r < ch; r++) {
       var i = r * uvStride;
       for (var c = 0; c < cw; c++, i += uvPixel) {
@@ -280,6 +319,27 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  /// Debug builds only: dump recorded frames as a validation landmark file
+  /// ({frames: [...]}) into the documents dir. Copy it to
+  /// packages/engine/validation/real/ and add an annotations.json entry to
+  /// include the recording in `npm run validate`.
+  Future<void> _exportRecording() async {
+    if (_recorded.isEmpty) return;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final name = '${widget.exercise.id}_${_clock.elapsedMilliseconds}.landmarks.json';
+      final file = File('${dir.path}/$name');
+      await file.writeAsString(jsonEncode({'frames': _recorded.map((f) => f.toJson()).toList()}));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Zapisano ${_recorded.length} klatek: ${file.path}')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Eksport nie powiódł się: $e')));
+      }
+    }
+  }
+
   Future<void> _endSet() async {
     _closing = true;
     final c = _controller;
@@ -313,6 +373,12 @@ class _LiveScreenState extends State<LiveScreen> {
                   color: _mirror ? Theme.of(context).colorScheme.primary : null),
               tooltip: 'Lustrzany podgląd (jak lustro)',
               onPressed: () => setState(() => _mirror = !_mirror),
+            ),
+          if (kDebugMode)
+            IconButton(
+              icon: const Icon(Icons.save_alt),
+              tooltip: 'Eksportuj nagranie do datasetu (${_recorded.length} klatek)',
+              onPressed: _recorded.isEmpty ? null : _exportRecording,
             ),
         ],
       ),

@@ -211,8 +211,10 @@ export class ExerciseAnalyzer {
 
     const required = requiredFor(this.exercise, view.view, nearSide);
     const vis = required.map((n) => filtered[n]?.confidence ?? 0);
-    this.visibilitySum += mean(vis);
-    this.visibilityN++;
+    if (vis.length) {
+      this.visibilitySum += mean(vis);
+      this.visibilityN++;
+    }
 
     let status: AnalyzerStatus;
     let newRep: ExerciseRepetition | null = null;
@@ -265,9 +267,12 @@ export class ExerciseAnalyzer {
         }
         this.checkLive(bf, phase, ts, view.view, view.confidence);
       } else if (def0.trackingMode === "tracking" || def0.trackingMode === "time") {
-        phase = null;
+        // Free-form tracking: live checks target the declared movement phase
+        // ('HOLD' in imported time profiles). Passing null here meant they
+        // never fired — checkLive requires the phase to match.
+        phase = def0.movementPhases.length === 1 ? def0.movementPhases[0]!.id : null;
         inRep = false;
-        this.checkLive(bf, null, ts, view.view, view.confidence);
+        this.checkLive(bf, phase, ts, view.view, view.confidence);
       } else {
       let signal = bf.features[signalForView(this.exercise.repetition.signal, view.view)] ?? null;
       const gate = this.exercise.postureGate;
@@ -420,6 +425,10 @@ export class ExerciseAnalyzer {
       const bad = !!f && phase !== null && chk.phases.includes(phase) && confidence >= rule.minConfidence && deviation > 0;
       if (!bad) {
         this.liveSince.delete(rule.type);
+        // The violation resolved while it was still being measured — drop the
+        // stale entry so currentErrors only shows violations still present.
+        // (In modes without rep boundaries provisional was never cleared.)
+        if (f && phase !== null && chk.phases.includes(phase) && deviation <= 0) this.provisional.delete(rule.type);
         continue;
       }
       const since = this.liveSince.get(rule.type) ?? ts;
@@ -448,7 +457,9 @@ export class ExerciseAnalyzer {
         affectedJoints: expandLandmarkNames(rule.joints),
       };
       this.provisional.set(err.type, err);
-      if (def.trackingMode === "hold") this.holdErrors.push(err);
+      // Modes without rep boundaries have no rep to attach live errors to —
+      // collect them so the report can aggregate them like rep errors.
+      if (def.trackingMode !== "reps") this.holdErrors.push(err);
       this.feedback.offerError(err, rule.importance, ts, true);
     }
   }

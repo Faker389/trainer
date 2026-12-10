@@ -14,7 +14,7 @@ import 'recognition.dart';
 import 'rules.dart';
 import 'types.dart';
 
-const engineVersion = '0.1.0';
+const engineVersion = '0.1.1';
 const seriesPoints = 60;
 
 enum AnalyzerStatus { noPerson, calibrating, analysing, paused }
@@ -217,8 +217,10 @@ class ExerciseAnalyzer {
     final cal = _calibration.update(nframe, view, nearSide);
 
     final required = requiredFor(exercise, view.view, nearSide);
-    _visibilitySum += mean([for (final n in required) filtered[n]?.confidence ?? 0]);
-    _visibilityN++;
+    if (required.isNotEmpty) {
+      _visibilitySum += mean([for (final n in required) filtered[n]?.confidence ?? 0]);
+      _visibilityN++;
+    }
 
     AnalyzerStatus status;
     ExerciseRepetition? newRep;
@@ -277,9 +279,12 @@ class ExerciseAnalyzer {
         }
         _checkLive(bf, phase, ts, view.view, view.confidence);
       } else if (exercise.trackingMode == 'tracking' || exercise.trackingMode == 'time') {
-        phase = null;
+        // Free-form tracking: live checks target the declared movement phase
+        // ('HOLD' in imported time profiles). Passing null here meant they
+        // never fired — _checkLive requires the phase to match.
+        phase = exercise.movementPhases.length == 1 ? exercise.movementPhases.first.id : null;
         inRep = false;
-        _checkLive(bf, null, ts, view.view, view.confidence);
+        _checkLive(bf, phase, ts, view.view, view.confidence);
       } else {
       var signal = bf.features[signalForView(exercise.repetition.signal, view.view)];
       final gate = exercise.postureGate;
@@ -436,6 +441,12 @@ class ExerciseAnalyzer {
           deviation > 0;
       if (!bad) {
         _liveSince.remove(rule.type);
+        // The violation resolved while it was still being measured — drop the
+        // stale entry so currentErrors only shows violations still present.
+        // (In modes without rep boundaries _provisional was never cleared.)
+        if (f != null && phase != null && chk.phases.contains(phase) && deviation <= 0) {
+          _provisional.remove(rule.type);
+        }
         continue;
       }
       final since = _liveSince.putIfAbsent(rule.type, () => ts);
@@ -462,7 +473,9 @@ class ExerciseAnalyzer {
         affectedJoints: expandLandmarkNames(rule.joints),
       );
       _provisional[err.type] = err;
-      if (exercise.trackingMode == 'hold') _holdErrors.add(err);
+      // Modes without rep boundaries have no rep to attach live errors to —
+      // collect them so the report can aggregate them like rep errors.
+      if (exercise.trackingMode != 'reps') _holdErrors.add(err);
       _feedback.offerError(err, rule.importance, ts, immediate: true);
     }
   }

@@ -29,3 +29,4 @@ export * from "./analysis/analyzer";
 export * from "./exercises";
 export * from "./validation/synthetic";
 export * from "./validation/dataset";
+export * from "./validation/coverage";

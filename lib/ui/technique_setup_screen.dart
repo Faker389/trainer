@@ -124,7 +124,7 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
             const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
           else ...[
             DropdownButtonFormField<CameraDescription>(
-              value: _camera,
+              initialValue: _camera,
               decoration: const InputDecoration(labelText: 'Kamera'),
               items: [for (final c in cameras) DropdownMenuItem(value: c, child: Text(_camLabel(c)))],
               onChanged: (c) => setState(() => _camera = c),
@@ -132,7 +132,7 @@ class _TechniqueSetupScreenState extends State<TechniqueSetupScreen> {
             const SizedBox(height: 12),
           ],
           DropdownButtonFormField<ResolutionPreset>(
-            value: _resolution,
+            initialValue: _resolution,
             decoration: const InputDecoration(labelText: 'Rozdzielczość'),
             items: const [
               DropdownMenuItem(value: ResolutionPreset.low, child: Text('Niska (słabszy telefon)')),

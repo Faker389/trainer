@@ -144,9 +144,10 @@ class _WorkoutTabState extends State<WorkoutTab> {
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
                 itemCount: mains.length,
-                onReorder: (from, to) {
+                onReorderItem: (from, to) {
                   final ids = List.of(mains);
-                  if (to > from) to--;
+                  // onReorderItem supplies the final insertion index — the
+                  // oldIndex item has already been accounted for.
                   ids.insert(to, ids.removeAt(from));
                   final others = plan.exerciseIds.where((id) => !warmups.contains(id) && !mains.contains(id));
                   store.setSplitDay(

@@ -46,7 +46,7 @@ technique score, measurableRatio, processing metrics, profile version).
 | `full` | Hand-written, verified definitions: conventional-deadlift, romanian-deadlift, back-squat |
 | `experimental` | Imported from `exercise_profiles.json` — dedicated rules, unverified thresholds. Numeric score is suppressed in the report |
 | `repCounting` | Pattern-based definition (`lib/technique/patterns.dart`) — counts reps only |
-| `trackingOnly` | Skeleton/metric tracking only; `manual`/`time` JSON profiles are rejected by the importer |
+| `trackingOnly` | Skeleton/metric tracking only; `manual` JSON profiles are rejected by the importer. `time` profiles are imported — they track without rep counting and run liveChecks against the declared single movement phase |
 
 `patterns.dart` resolves the effective definition:
 catalog `engineId`/`id` -> `EXERCISES[id]` -> else `_patterns` fallback.
@@ -82,7 +82,10 @@ One JSON object per exercise:
 
 `trackingMode: hold` profiles have `repCounter: null` and are driven by
 `HoldMonitor` (entry detection, holdMs/holdCount/longestHoldMs, measurement
-pause on tracking loss). `manual`/`time` are rejected.
+pause on tracking loss). `time`/`tracking` profiles run free-form tracking:
+the analyzer reports the single declared movement phase (e.g. `HOLD`) so
+liveChecks fire, and live errors are collected into the report — there is no
+rep boundary to attach them to. `manual` is rejected.
 
 ### Importer (`packages/engine/src/profiles/`)
 
@@ -170,10 +173,45 @@ cd .                         flutter test          # app widget/logic tests
 cd .                         flutter analyze
 ```
 
-Deterministic `PoseFrame` sequences (`test/hold.test.ts`, `test/robustness.test.ts`)
-cover: hold tracking + live errors, imported push-up end-to-end reps, scene cut
+Deterministic `PoseFrame` sequences (`test/hold.test.ts`, `test/robustness.test.ts`,
+`test/timemode.test.ts` — its Dart twin is `test/timemode_test.dart`) cover:
+hold tracking + live errors, imported push-up end-to-end reps, scene cut
 (keeps completed reps, recalibrates), tracking loss (counter preserved),
-low-visibility input, old-def compatibility.
+low-visibility input, old-def compatibility, and time/tracking-mode live
+checks (fire, aggregate into the report, clear from `currentErrors`).
+
+## Validation dataset (`packages/engine/validation/`)
+
+```
+cd packages/engine    npm run validate   # replays annotations.json -> RESULTS.md (+ gate)
+cd packages/engine    npm run bench      # processFrame/endSet latency
+```
+
+- `annotations.json` holds one `DatasetAnnotation` per recording:
+  `expectedRepCount`, `errors` with `annotatorConfidence`, `landmarksFile`
+  (`{frames: PoseFrame[]}` in normalized coords — same JSON shape the Dart
+  `PoseFrame.toJson` produces), optional `sceneCutsMs`, `expectUnscorable`.
+- **KPIs**: exact rep count, rep MAE, error precision/recall/**F1** globally
+  and **per error type** (`perErrorMetrics`), `scoredWhenUnscorable`.
+- **Database coverage** (`src/validation/coverage.ts`, `test/coverage.test.ts`,
+  `test/coverage_test.dart`): all 84 profiles are replayed through the analyzer
+  with a neutral synthetic figure (`generateNeutralSequence`) in the posture
+  and view guessed from the profile (`postureForExercise`: standing / seated /
+  horizontal / hanging). It proves no profile crashes the pipeline and every
+  report is well-formed — a smoke layer, not threshold validation.
+- The **synthetic suite** is deterministic and gated: exact reps on all 28
+  sequences, recall 100%, precision ≥ 85%, 0 coverage crashes/bad reports and
+  ≥80% profiles analysed — a regression exits 1 (runs in CI).
+- The **real set** (3 recordings, non-expert labels) is a robustness check,
+  not an accuracy measure — it is reported but not gated.
+- **Recording new sessions**: debug builds show a save button in the live
+  screen app bar; it dumps the pose stream to `*.landmarks.json` in the
+  app documents dir (capped at 9000 frames). Copy the file to
+  `validation/real/`, add an `annotations.json` entry with honest
+  `annotatorConfidence`, and `npm run validate` picks it up.
+- Known FP worth watching: synthetic `hipRiseEarly` sequences also trigger
+  `BAR_AWAY_FROM_BODY` (4 FP, precision 88%) — likely a threshold to revisit
+  once real labeled data exists.
 
 ## Camera-analysis limitations
 

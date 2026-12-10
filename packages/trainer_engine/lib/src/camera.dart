@@ -235,8 +235,9 @@ class ContinuityMonitor {
     final dt = t - prev.$1;
     final ratio = math.max(len / prev.$3, prev.$3 / len);
     if (dt > maxGapMs) return ratio > maxScaleRatio ? Discontinuity.jump : Discontinuity.gap;
-    if (dt <= maxStepMs && (ratio > maxScaleRatio || distance(c, prev.$2) > maxShift * prev.$3))
+    if (dt <= maxStepMs && (ratio > maxScaleRatio || distance(c, prev.$2) > maxShift * prev.$3)) {
       return Discontinuity.jump;
+    }
     return Discontinuity.none;
   }
 }
